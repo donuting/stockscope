@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(desloppify next *)",
+      "Bash(desloppify scan *)",
+      "Bash(desloppify review *)"
+    ]
+  }
+}

@@ -1,0 +1,96 @@
+datasource db {
+  provider = "sqlserver"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Stock {
+  id        Int      @id @default(autoincrement())
+  ticker    String   @unique
+  name      String?
+  sector    String?
+  price     Float
+  high      Float
+  low       Float
+  volume    BigInt
+  delta     Float    // Daily price change percentage
+  updatedAt DateTime @default(now()) @updatedAt
+
+  priceHistory PriceHistory[]
+}
+
+// One row per ticker per trading day. This is the actual time series the
+// simulator plays through — Stock above only ever holds the latest values.
+model PriceHistory {
+  id     Int      @id @default(autoincrement())
+  ticker String
+  date   DateTime @db.Date
+  open   Float
+  high   Float
+  low    Float
+  close  Float
+  volume BigInt
+
+  stock Stock @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
+
+  @@unique([ticker, date])
+  @@index([ticker])
+  @@index([date])
+}
+
+model User {
+  // Back to autoincrement: with real registration, the database is the
+  // only thing that ever assigns an id — nothing explicitly inserts one
+  // anymore, so SQL Server's IDENTITY column is safe to use again.
+  id           Int           @id @default(autoincrement())
+  username     String        @unique
+  email        String        @unique
+  passwordHash String
+  cashBalance  Float         @default(100000)
+  // The user's position in the simulated timeline. Set once at
+  // registration to SIMULATOR_START_DATE, only ever advances via the
+  // (upcoming) "next day" action — never tied to the real calendar date.
+  simDate      DateTime      @db.Date
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  holdings     Holding[]
+  transactions Transaction[]
+  watchlist    Watchlist[]
+}
+
+model Holding {
+  id            Int      @id @default(autoincrement())
+  userId        Int
+  ticker        String
+  quantity      Int
+  averagePrice  Float
+  updatedAt     DateTime @updatedAt
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ticker])
+}
+
+model Transaction {
+  id           Int        @id @default(autoincrement())
+  userId       Int
+  ticker       String
+  side         String
+  quantity     Int
+  price        Float
+  total        Float
+  realizedPnl  Float?
+  createdAt    DateTime   @default(now())
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Watchlist {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  ticker    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, ticker])
+}
