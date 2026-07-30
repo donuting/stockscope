@@ -1,17 +1,15 @@
-import 'dotenv/config';
-const { prisma } = require('./utils/database.js');
-import { PrismaMssql } from '@prisma/adapter-mssql';
-import { getUserOrThrow } from '../services/userService.js';
-import { normalizeTicker } from './stockUtils.js';
+import { prisma } from '../utils/database.js';
+import { normalizeTicker, parseAsOf } from './stockUtils.js';
 
 
-// req.userId is set by the authenticate middleware. Priced as of the
-// user's own simDate — same "nearest trading day(s) <= asOf" pattern as
-// stockController's getAllStocks — so a watched ticker's price moves
-// with the simulation instead of always showing "today".
+// req.userId is set by the authenticate middleware. Priced as of
+// `asOf` (the frontend passes the logged-in user's simDate — see
+// stockApi.js's getWatchlist), same "nearest trading day(s) <= asOf"
+// pattern as getAllStocks, so a watched ticker's price moves with the
+// simulation instead of always showing "today".
 export const getWatchlist = async (req, res) => {
   try {
-    const user = await getUserOrThrow(prisma, req.userId);
+    const asOf = parseAsOf(req.query.asOf);
 
     const entries = await prisma.watchlist.findMany({
       where: { userId: req.userId },
@@ -26,7 +24,7 @@ export const getWatchlist = async (req, res) => {
 
     const recentDates = await prisma.priceHistory.findMany({
       distinct: ['date'],
-      where: { date: { lte: user.simDate } },
+      where: { date: { lte: asOf } },
       orderBy: { date: 'desc' },
       take: 2,
       select: { date: true },
@@ -54,7 +52,7 @@ export const getWatchlist = async (req, res) => {
     // A watched ticker can come back with no price for this date (data
     // integrity issue elsewhere, or the sim date predates that ticker's
     // history) — price/delta come back null rather than crashing, and
-    // the frontend shows a placeholder for that chip.
+    // TopStocks.jsx already renders that as "—", not "0.00%".
     const items = entries.map((entry) => {
       const current = currentByTicker.get(entry.ticker);
       const previousClose = previousCloseByTicker.get(entry.ticker);
@@ -70,10 +68,8 @@ export const getWatchlist = async (req, res) => {
 
     res.json(items);
   } catch (error) {
-    const status = error.status || 500;
-    const message = status === 500 ? 'Failed to fetch watchlist' : error.message;
     console.error('Failed to fetch watchlist:', error);
-    res.status(status).json({ error: message });
+    res.status(500).json({ error: 'Failed to fetch watchlist' });
   }
 };
 

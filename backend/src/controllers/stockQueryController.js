@@ -1,21 +1,20 @@
-import 'dotenv/config';
-const { prisma } = require('./utils/database.js');
-import { createHttpError } from '../utils/httpErrors.js';
+import { prisma } from '../utils/database.js';
 import { createCache } from '../utils/cacheUtils.js';
-import { getUserOrThrow } from '../services/userService.js';
-import { handleApiError, handleApiSuccess } from '../utils/apiResponseHelper.js';
-import { SIMULATOR_END_DATE } from '../data/simulatorConfig.js';
-import { normalizeTicker, formatDate, parseAsOf, parseQuantity, serializeStock } from './stockUtils.js';
-
+import { handleApiError } from '../utils/apiResponseHelper.js';
+import { normalizeTicker, parseAsOf } from './stockUtils.js';
 
 // Cache for market movers data (1 hour TTL)
 const marketMoversCache = createCache(60 * 1000 * 60);
 
 // All tracked stocks, priced as of `asOf` (defaults to the dataset's
-// latest date). Same "nearest trading day(s) <= asOf" idea as
-// getMarketMovers below, just take(2) — current day and the one before
-// it — instead of a 30-day window, since all we need here is a single
-// day-over-day delta per ticker rather than a trend series.
+// latest date). Moves with the simulation — the frontend passes the
+// logged-in user's simDate here (see TopStocks.jsx), so Top Stocks
+// updates every time they advance a day. Same "nearest trading day(s)
+// <= asOf" idea as getMarketMovers below, just take(2) — current day
+// and the one before it — instead of a 30-day window, since all we
+// need here is a single day-over-day delta per ticker. price/delta
+// come back null (not 0) when there's no prior day to diff against
+// yet — the frontend already renders that as "—", not "0.00%".
 export const getAllStocks = async (req, res) => {
   try {
     const asOf = parseAsOf(req.query.asOf);
@@ -65,9 +64,9 @@ export const getAllStocks = async (req, res) => {
       };
     });
 
-    // Same default ordering as before (biggest gainers first). A ticker
-    // with no price data yet for this date sorts last instead of
-    // breaking the comparator.
+    // Biggest gainers first, same as before. A ticker with no price
+    // data yet for this date sorts last instead of breaking the
+    // comparator (localeCompare between two nulls would throw).
     result.sort((a, b) => {
       if (a.delta === null && b.delta === null) return a.ticker.localeCompare(b.ticker);
       if (a.delta === null) return 1;
@@ -164,6 +163,21 @@ export const getMarketMovers = async (req, res) => {
   }
 };
 
+const startOfYearUTC = (date) => new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
+
+const addDaysUTC = (date, days) => {
+  const result = new Date(date);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result;
+};
+
+const RANGE_DAYS = {
+  '1W': 7,
+  '1M': 30,
+  '6M': 182,
+  '1Y': 365,
+};
+
 // Daily close series for a ticker over a selected range, ending at
 // `asOf`. Backs the Analysis page's chart. No 1-day option — this
 // dataset is daily bars only (no intraday), so a "1 day" chart would
@@ -180,8 +194,9 @@ export const getStockHistory = async (req, res) => {
     }
 
     const asOf = parseAsOf(req.query.asOf);
-
-    const startDate = range === 'YTD' ? startOfYearUTC(asOf) : addDaysUTC(asOf, -(RANGE_DAYS[range] ?? RANGE_DAYS['1W']));
+    const startDate = range === 'YTD'
+      ? startOfYearUTC(asOf)
+      : addDaysUTC(asOf, -(RANGE_DAYS[range] ?? RANGE_DAYS['1W']));
 
     const rows = await prisma.priceHistory.findMany({
       where: { ticker, date: { gte: startDate, lte: asOf } },
@@ -193,22 +208,6 @@ export const getStockHistory = async (req, res) => {
   } catch (error) {
     handleApiError(res, error, 'Failed to fetch stock history');
   }
-};
-
-// Helper function for getStockAnalysis
-const startOfYearUTC = (date) => new Date(Date.UTC(date.getUTCFullYear(), 0, 1));
-
-const addDaysUTC = (date, days) => {
-  const result = new Date(date);
-  result.setUTCDate(result.getUTCDate() + days);
-  return result;
-};
-
-const RANGE_DAYS = {
-  '1W': 7,
-  '1M': 30,
-  '6M': 182,
-  '1Y': 365,
 };
 
 // Deep-dive on a single ticker: current price as of `asOf`, trailing

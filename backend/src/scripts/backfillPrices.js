@@ -1,5 +1,5 @@
 import 'dotenv/config';
-const { prisma } = require('../utils/database.js');
+import { prisma } from '../utils/database.js';
 import YahooFinance from 'yahoo-finance2';
 import { DATA_START_DATE, SIMULATOR_END_DATE, SP500_CONSTITUENTS_URL } from '../data/simulatorConfig.js';
 

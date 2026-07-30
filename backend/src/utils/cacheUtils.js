@@ -1,5 +1,5 @@
 // Utility functions for caching with TTL (Time To Live)
-function createCache(ttlMs) {
+export function createCache(ttlMs) {
   const map = new Map();
   return {
     get: (key) => {
@@ -18,5 +18,3 @@ function createCache(ttlMs) {
     clear: () => map.clear()
   };
 }
-
-module.exports = { createCache };

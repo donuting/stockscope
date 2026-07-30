@@ -1,5 +1,4 @@
-import 'dotenv/config';
-const { prisma } = require('./utils/database.js');
+import { prisma } from '../utils/database.js';
 import { getUserOrThrow } from '../services/userService.js';
 import { validateStartDate } from '../validators/simulatorValidator.js';
 import { toPublicUser } from '../utils/serializeUser.js';

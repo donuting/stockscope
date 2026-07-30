@@ -1,5 +1,4 @@
-import 'dotenv/config';
-const { prisma } = require('./utils/database.js');
+import { prisma } from '../utils/database.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { validateRegisterPayload, validateLoginPayload } from '../validators/authValidator.js';

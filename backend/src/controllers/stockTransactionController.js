@@ -1,14 +1,11 @@
-import 'dotenv/config';
-const { prisma } = require('./utils/database.js');
+import { prisma } from '../utils/database.js';
 import { validateStockPayload, validateTradePayload } from '../validators/stockValidator.js';
 import { createHttpError } from '../utils/httpErrors.js';
 import { getUserOrThrow } from '../services/userService.js';
 import { handleApiError } from '../utils/apiResponseHelper.js';
-import { SIMULATOR_END_DATE } from '../data/simulatorConfig.js';
 import {
   normalizeTicker,
   formatDate,
-  parseAsOf,
   parseQuantity,
   serializeStock
 } from './stockUtils.js';
@@ -75,8 +72,11 @@ const buildPortfolio = async (userId) => {
   };
 };
 
-// Add or update a stock's roster entry (name/sector/latest values) —
-// separate from PriceHistory, which the backfill script owns.
+// Add or update a stock's roster entry (name/sector/latest price
+// snapshot) — separate from PriceHistory, which the backfill script
+// owns. Writes every field the payload validates (price/high/low/
+// volume/delta are required columns with no default, so a partial
+// write would fail on create or silently go stale on update).
 export const createOrUpdateStock = async (req, res) => {
   const { valid, errors } = validateStockPayload(req.body);
 
@@ -85,15 +85,25 @@ export const createOrUpdateStock = async (req, res) => {
   }
 
   try {
+    const ticker = normalizeTicker(req.body.ticker);
     const { name, sector } = req.body;
+    const price = Number(req.body.price);
+    const high = Number(req.body.high);
+    const low = Number(req.body.low);
+    // Stock.volume is a SQL Server bigint column, same as PriceHistory.volume —
+    // Prisma requires an actual BigInt here, not a plain number.
+    const volume = BigInt(Math.round(Number(req.body.volume)));
+    const delta = Number(req.body.delta);
 
     const stock = await prisma.stock.upsert({
-      where: { ticker: req.body.ticker },
-      update: { name, sector },
-      create: { ticker: req.body.ticker, name, sector },
+      where: { ticker },
+      update: { name, sector, price, high, low, volume, delta },
+      create: { ticker, name, sector, price, high, low, volume, delta },
     });
 
-    res.json(stock);
+    // stock.volume comes back as a BigInt — res.json() can't serialize
+    // that on its own, so it goes through the same helper getAllStocks uses.
+    res.json(serializeStock(stock));
   } catch (error) {
     handleApiError(res, error, 'Failed to create or update stock');
   }

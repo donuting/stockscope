@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 
 // Verifies the Bearer token and attaches the authenticated user's id
-// to req.userId. Not currently applied to any route — see the note
-// about trade/portfolio still trusting client-supplied userId.
+// to req.userId. Applied to every route that reads or mutates
+// per-user data (portfolio, trade, simulator, watchlist).
 export function authenticate(req, res, next) {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
