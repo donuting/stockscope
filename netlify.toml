@@ -1,6 +1,6 @@
 [build]
   # Tell Netlify to move into your frontend folder first
-  base = "proj/frontend"
+  base = "stockscope/frontend"
   
   # The command Netlify runs to build your project
   command = "npm run build"
