@@ -1,5 +1,5 @@
 [build]
-  
+  base = "frontend"
   # The command Netlify runs to build your project
   command = "npm run build"
   
