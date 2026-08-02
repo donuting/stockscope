@@ -1,4 +1,12 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api';
+const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+
+if (!rawApiBaseUrl?.trim()) {
+	throw new Error(
+		'Missing VITE_API_BASE_URL. No localhost fallback is provided. Set it in your frontend environment (e.g. .env) before building/running.'
+	);
+}
+
+const API_BASE_URL = rawApiBaseUrl.trim();
 
 export const MOCK_STOCKS = [
 	{ ticker: 'AAPL', name: 'Apple Inc.', price: 182.52, high: 184.1, low: 180.77, volume: 58234000, delta: 1.45 },
@@ -46,7 +54,7 @@ export async function getStocks(asOf) {
 
 		const stocks = await response.json();
 		return fallbackToMockStocks(stocks);
-	} catch (error) {
+	} catch {
 		return MOCK_STOCKS;
 	}
 }

@@ -1,4 +1,12 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL
+
+if (!rawApiBaseUrl?.trim()) {
+	throw new Error(
+		'Missing VITE_API_BASE_URL. No localhost fallback is provided. Set it in your frontend environment (e.g. .env) before building/running.'
+	)
+}
+
+const API_BASE_URL = rawApiBaseUrl.trim()
 
 async function parseErrorMessage(response) {
 	const body = await response.json().catch(() => ({}))
