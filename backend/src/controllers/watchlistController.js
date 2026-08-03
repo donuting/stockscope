@@ -22,12 +22,11 @@ export const getWatchlist = async (req, res) => {
       return res.json([]);
     }
 
-    const recentDates = await prisma.priceHistory.findMany({
-      distinct: ['date'],
+    const recentDates = await prisma.priceHistory.groupBy({
+      by: ['date'],
       where: { date: { lte: asOf } },
       orderBy: { date: 'desc' },
       take: 2,
-      select: { date: true },
     });
 
     const [currentDate, previousDate] = recentDates.map((row) => row.date);
