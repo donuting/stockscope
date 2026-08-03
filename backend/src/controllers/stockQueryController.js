@@ -19,12 +19,11 @@ export const getAllStocks = async (req, res) => {
   try {
     const asOf = parseAsOf(req.query.asOf);
 
-    const recentDates = await prisma.priceHistory.findMany({
-      distinct: ['date'],
+    const recentDates = await prisma.priceHistory.groupBy({
+      by: ['date'],
       where: { date: { lte: asOf } },
       orderBy: { date: 'desc' },
       take: 2,
-      select: { date: true },
     });
 
     const [currentDate, previousDate] = recentDates.map((row) => row.date);
@@ -100,12 +99,11 @@ export const getMarketMovers = async (req, res) => {
 
     const WINDOW_SIZE = 30;
 
-    const recentDates = await prisma.priceHistory.findMany({
-      distinct: ['date'],
+    const recentDates = await prisma.priceHistory.groupBy({
+      by: ['date'],
       where: { date: { lte: asOf } },
       orderBy: { date: 'desc' },
       take: WINDOW_SIZE,
-      select: { date: true },
     });
 
     if (recentDates.length < 2) {
