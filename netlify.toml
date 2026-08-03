@@ -1,0 +1,7 @@
+[build]
+  base = "frontend"
+  # The command Netlify runs to build your project
+  command = "npm run build"
+  
+  # Tell Netlify where the compiled files are (relative to the base folder)
+  publish = "dist" 
