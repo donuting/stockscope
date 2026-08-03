@@ -7,6 +7,7 @@ export default defineConfig({
   schema: "prisma/schema.prisma",
   datasource: {
     url: env("DATABASE_URL"),
-    shadowDatabaseUrl: env("SHADOW_DATABASE_URL"),
+    // Uncomment the line below if you want to use a shadow database
+    // shadowDatabaseUrl: env("SHADOW_DATABASE_URL"),
   },
 });

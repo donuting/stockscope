@@ -1,15 +1,10 @@
 import { useState } from 'react'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../hooks/useAuth'
+import { SIM_MIN_DATE, SIM_MAX_DATE } from '../utils/constants'
 import PageContainer from '../components/layout/PageContainer'
 
 const inputClasses =
   'mt-1 w-full rounded-md border border-slate-700 bg-bg-dark px-3 py-2 text-slate-50 focus:border-crypto-green focus:outline-none'
-
-// Must match SIMULATOR_START_DATE / SIMULATOR_END_DATE in the backend's
-// src/data/simulatorConfig.js — kept as plain strings here since the
-// frontend and backend are separate projects with no shared import.
-const SIM_MIN_DATE = '2015-01-02'
-const SIM_MAX_DATE = '2025-12-31'
 
 export default function Login({ navigate }) {
   const { login, register, authError } = useAuth()

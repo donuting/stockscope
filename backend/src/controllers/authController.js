@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { validateRegisterPayload, validateLoginPayload } from '../validators/authValidator.js';
 import { SIMULATOR_START_DATE } from '../data/simulatorConfig.js';
 import { toPublicUser } from '../utils/serializeUser.js';
+import { getUserOrThrow } from '../services/userService.js';
 
 
 const SALT_ROUNDS = 10;
@@ -79,5 +80,27 @@ export const loginUser = async (req, res) => {
   } catch (error) {
     console.error('Failed to log in user:', error);
     res.status(500).json({ error: 'Failed to log in' });
+  }
+};
+
+// GET /api/auth/me — req.userId comes from the authenticate middleware,
+// which already rejects a missing/invalid/expired token with a 401
+// before this ever runs. getUserOrThrow separately covers the case of a
+// *valid* token whose user row no longer exists (e.g. a stale token
+// after a dev DB reset), surfacing that as a 404 instead of a crash.
+//
+// This exists so a client that only has a possibly-stale cached user
+// (e.g. a new tab reading localStorage) can re-sync with whatever is
+// actually in the DB — most importantly simDate, which drifts whenever
+// another tab/session advances the simulation.
+export const getCurrentUser = async (req, res) => {
+  try {
+    const user = await getUserOrThrow(prisma, req.userId);
+    res.json({ user: toPublicUser(user) });
+  } catch (error) {
+    const status = error.status || 500;
+    const message = status === 500 ? 'Failed to fetch current user' : error.message;
+    console.error('Failed to fetch current user:', error);
+    res.status(status).json({ error: message });
   }
 };

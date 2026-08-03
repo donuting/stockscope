@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getMarketMovers, getSimulatorStats } from '../services/stockApi'
 import { formatPrice } from '../utils/formatters'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../hooks/useAuth'
+import { useAsyncData } from '../hooks/useAsyncData'
+import TickerTape from '../components/TickerTape'
 
 const TICKER_ITEMS = [
   { ticker: 'AAPL', price: 182.52, delta: 1.45 },
@@ -24,32 +26,27 @@ const TICKER_ITEMS = [
 // screens (visible empty gap before it looped back). Repeating the base
 // list first, then doubling that, guarantees each half comfortably
 // exceeds any realistic screen width. Set so REPEAT_COUNT * items.length
-// stays ~36 — matches the 180s duration below, tuned for that width.
+// stays ~36 — matches the 180s duration set on TickerTape (see
+// global.css) — tuned for that width. If REPEAT_COUNT changes, the
+// duration needs to change proportionally too, to keep px/sec constant.
 const REPEAT_COUNT = 3
 
-function TickerTape() {
-  const oneCopy = Array.from({ length: REPEAT_COUNT }, () => TICKER_ITEMS).flat()
-  const loopItems = [...oneCopy, ...oneCopy]
-
+function HomeTicker() {
   return (
-    <div className="overflow-hidden border-y border-bg-card py-3">
-      {/* Duration scales with REPEAT_COUNT to keep px/sec constant — if
-      REPEAT_COUNT changes, this needs to change proportionally too. */}
-      <div className="flex w-max animate-[ticker-scroll_180s_linear_infinite] gap-10 motion-reduce:animate-none">
-        {loopItems.map((item, index) => (
-          <span
-            key={`${item.ticker}-${index}`}
-            className="flex items-center gap-2 whitespace-nowrap font-mono text-sm"
-          >
-            <span className="text-slate-300">{item.ticker}</span>
-            <span className="text-slate-500">{item.price.toFixed(2)}</span>
-            <span className={item.delta >= 0 ? 'text-crypto-green' : 'text-crypto-red'}>
-              {item.delta >= 0 ? '▲' : '▼'} {Math.abs(item.delta).toFixed(2)}%
-            </span>
+    <TickerTape
+      items={TICKER_ITEMS}
+      getKey={(item) => item.ticker}
+      repeatCount={REPEAT_COUNT}
+      renderItem={(item) => (
+        <>
+          <span className="text-slate-300">{item.ticker}</span>
+          <span className="text-slate-500">{item.price.toFixed(2)}</span>
+          <span className={item.delta >= 0 ? 'text-crypto-green' : 'text-crypto-red'}>
+            {item.delta >= 0 ? '▲' : '▼'} {Math.abs(item.delta).toFixed(2)}%
           </span>
-        ))}
-      </div>
-    </div>
+        </>
+      )}
+    />
   )
 }
 
@@ -167,36 +164,11 @@ function SimulatorStatsPanel() {
 
 function MarketMovers() {
   const { user } = useAuth()
-  const [movers, setMovers] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    let isMounted = true
-    setLoading(true)
-
-    getMarketMovers(user?.simDate, 5)
-      .then((data) => {
-        if (isMounted) {
-          setMovers(data)
-        }
-      })
-      .catch((requestError) => {
-        if (isMounted) {
-          setError(requestError.message || 'Failed to load market movers')
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setLoading(false)
-        }
-      })
-
-    return () => {
-      isMounted = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.simDate])
+  const {
+    data: movers,
+    error,
+    loading,
+  } = useAsyncData(user?.simDate ?? 'latest', () => getMarketMovers(user?.simDate, 5))
 
   return (
     <div className="mt-10 rounded-xl border border-bg-card bg-bg-card p-6 shadow-[0_20px_40px_rgba(15,23,42,0.35)]">
@@ -229,7 +201,7 @@ function MarketMovers() {
 export default function Home() {
   return (
     <>
-      <TickerTape />
+      <HomeTicker />
 
       <main className="mx-auto max-w-[1200px] px-8 py-16">
         <h1 className="text-4xl font-bold tracking-tight text-slate-50 sm:text-5xl">

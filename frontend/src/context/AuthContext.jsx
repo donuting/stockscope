@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { loginRequest, registerRequest } from '../services/authApi'
+import { useCallback, useEffect, useState } from 'react'
+import { getCurrentUserRequest, loginRequest, registerRequest } from '../services/authApi'
 import { advanceSimDay, resetSimulation as resetSimulationRequest } from '../services/stockApi'
+import { AuthContext } from './AuthContextInstance'
 
-const AuthContext = createContext(null)
 const AUTH_STORAGE_KEY = 'stockscope_auth'
 
 function readStoredAuth() {
@@ -28,6 +28,47 @@ export function AuthProvider({ children }) {
       localStorage.removeItem(AUTH_STORAGE_KEY)
     }
   }, [token, user])
+
+  // Runs once on mount only — not on every token change. A fresh
+  // login/register already returns the authoritative user in its own
+  // response, so re-fetching right after would just be a wasted round
+  // trip. This specifically targets the case where this tab mounted with
+  // a session it already had cached in localStorage, which may be stale
+  // relative to whatever other tabs have done since (e.g. Next Day).
+  //
+  // Matches the backend's actual auth contract: the `authenticate`
+  // middleware rejects a missing/invalid/expired token with 401 before
+  // the route handler ever runs, and `getUserOrThrow` reports a valid
+  // token whose user row no longer exists as 404. Both are clean signals
+  // to log out. Anything else (network error, 5xx) is a transient
+  // problem, not a verdict on the session — keep the cached user so a
+  // blip doesn't boot someone out of their own account.
+  useEffect(() => {
+    const initialToken = token
+
+    if (!initialToken) return
+
+    let cancelled = false
+
+    getCurrentUserRequest(initialToken)
+      .then((result) => {
+        if (cancelled) return
+        setAuth((previous) => (previous.token === initialToken ? { ...previous, user: result.user } : previous))
+      })
+      .catch((error) => {
+        if (cancelled) return
+        if (error?.status === 401 || error?.status === 404) {
+          setAuth({ token: null, user: null })
+        } else {
+          console.warn('Could not refresh current user on mount, keeping cached session:', error)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally mount-only, see comment above
+  }, [])
 
   const login = useCallback(async (username, password) => {
     setAuthError('')
@@ -104,14 +145,4 @@ export function AuthProvider({ children }) {
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider')
-  }
-
-  return context
 }

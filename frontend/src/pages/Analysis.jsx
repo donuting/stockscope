@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getStocks, getStockAnalysis, getStockHistory } from '../services/stockApi'
 import { formatPrice, formatDate, formatShortDate, formatLargeNumber } from '../utils/formatters'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../hooks/useAuth'
+import { useAsyncData } from '../hooks/useAsyncData'
 import PageContainer from '../components/layout/PageContainer'
 
 // No 1-day option — this dataset is daily bars only (no intraday), so a
@@ -166,10 +167,6 @@ export default function Analysis() {
   const [search, setSearch] = useState('')
   const [selectedTicker, setSelectedTicker] = useState(null)
   const [selectedRange, setSelectedRange] = useState('1W')
-  const [analysis, setAnalysis] = useState(null)
-  const [history, setHistory] = useState(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
 
   useEffect(() => {
     let isMounted = true
@@ -211,43 +208,23 @@ export default function Analysis() {
 
   // Reloads analysis + chart whenever the ticker, the selected range, or
   // the user's simDate changes (Next Day / reset shouldn't leave a
-  // selected stock showing stale numbers).
-  useEffect(() => {
-    if (!selectedTicker) {
-      return
-    }
+  // selected stock showing stale numbers). Key is null (fetch skipped)
+  // until a ticker is actually selected.
+  const requestKey = selectedTicker ? `${selectedTicker}|${selectedRange}|${user?.simDate ?? ''}` : null
 
-    let isMounted = true
-    setLoading(true)
-    setError('')
-
+  const {
+    data: analysisResult,
+    error,
+    loading,
+  } = useAsyncData(requestKey, () =>
     Promise.all([
       getStockAnalysis(selectedTicker, user?.simDate),
       getStockHistory(selectedTicker, selectedRange, user?.simDate),
-    ])
-      .then(([analysisData, historyData]) => {
-        if (isMounted) {
-          setAnalysis(analysisData)
-          setHistory(historyData)
-        }
-      })
-      .catch((requestError) => {
-        if (isMounted) {
-          setError(requestError.message || 'Failed to load analysis')
-          setAnalysis(null)
-          setHistory(null)
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setLoading(false)
-        }
-      })
+    ]).then(([analysisData, historyData]) => ({ analysis: analysisData, history: historyData }))
+  )
 
-    return () => {
-      isMounted = false
-    }
-  }, [selectedTicker, selectedRange, user?.simDate])
+  const analysis = analysisResult?.analysis ?? null
+  const history = analysisResult?.history ?? null
 
   const activeTimeframe = TIMEFRAMES.find((timeframe) => timeframe.range === selectedRange)
   const activeChangeValue = analysis?.returns?.[activeTimeframe.returnKey]

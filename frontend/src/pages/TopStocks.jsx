@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { formatPrice, formatDate } from '../utils/formatters'
 import { getStocks, buyStock, getWatchlist, addToWatchlist, removeFromWatchlist } from '../services/stockApi'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../hooks/useAuth'
+import { useQuantityInputs } from '../hooks/useQuantityInputs'
 import PageContainer from '../components/layout/PageContainer'
 
 export default function TopStocks({ navigate }) {
@@ -11,7 +12,7 @@ export default function TopStocks({ navigate }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
-  const [quantities, setQuantities] = useState({}) // ticker -> quantity string, defaults to 1
+  const [getQuantity, setQuantity] = useQuantityInputs()
   const [buyingTicker, setBuyingTicker] = useState(null)
   const [watchingTicker, setWatchingTicker] = useState(null)
   const [feedback, setFeedback] = useState('')
@@ -78,12 +79,6 @@ export default function TopStocks({ navigate }) {
   // brand-new user whose simDate sits at the very start of the simulation).
   // Treat that as "no change data" rather than coercing it into a number.
   const formatDelta = (delta) => (delta == null ? '—' : `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}%`)
-
-  const getQuantity = (ticker) => quantities[ticker] ?? '1'
-
-  const setQuantity = (ticker, value) => {
-    setQuantities((previous) => ({ ...previous, [ticker]: value }))
-  }
 
   const handleBuy = async (ticker) => {
     if (!isAuthenticated) {

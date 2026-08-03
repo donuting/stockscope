@@ -1,5 +1,6 @@
 import { formatPrice } from '../utils/formatters'
 import PageContainer from '../components/layout/PageContainer'
+import TickerTape from '../components/TickerTape'
 
 // Fill these in with your real links.
 const GITHUB_URL = 'https://github.com/yourusername'
@@ -53,27 +54,25 @@ const ARCHITECTURE = [
   { layer: 'Historical Data', stack: 'Yahoo Finance, via a resumable backfill script' },
 ]
 
-function TickerTape() {
-  const oneCopy = Array.from({ length: REPEAT_COUNT }, () => TICKER_ITEMS).flat()
-  const loopItems = [...oneCopy, ...oneCopy]
-
+function AboutTicker() {
   return (
-    <div className="overflow-hidden border-y border-bg-card py-2">
-      <div className="flex w-max animate-[ticker-scroll_180s_linear_infinite] gap-8 motion-reduce:animate-none">
-        {loopItems.map((item, index) => (
-          <span
-            key={`${item.date}-${index}`}
-            className="flex items-center gap-2 whitespace-nowrap font-mono text-xs tracking-wide"
-          >
-            <span className="text-slate-400">{item.date}</span>
-            <span className={item.positive ? 'text-crypto-green' : 'text-crypto-red'}>
-              {item.positive ? '▲' : '▼'}
-            </span>
-            <span className="text-slate-500">{item.note}</span>
+    <TickerTape
+      items={TICKER_ITEMS}
+      getKey={(item) => item.date}
+      repeatCount={REPEAT_COUNT}
+      py="py-2"
+      gap="gap-8"
+      itemClassName="text-xs tracking-wide"
+      renderItem={(item) => (
+        <>
+          <span className="text-slate-400">{item.date}</span>
+          <span className={item.positive ? 'text-crypto-green' : 'text-crypto-red'}>
+            {item.positive ? '▲' : '▼'}
           </span>
-        ))}
-      </div>
-    </div>
+          <span className="text-slate-500">{item.note}</span>
+        </>
+      )}
+    />
   )
 }
 
@@ -89,7 +88,7 @@ function SectionLabel({ children }) {
 export default function About() {
   return (
     <>
-      <TickerTape />
+      <AboutTicker />
 
       <PageContainer>
         {/* Hero */}
