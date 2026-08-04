@@ -155,7 +155,7 @@ function SimulatorStatsPanel() {
         </div>
         <div>
           <p className="font-mono text-lg text-crypto-green">{stats.totalDaysSimulated.toLocaleString()}</p>
-          <p className="text-xs text-slate-500">Days Simulated</p>
+          <p className="text-xs text-slate-500">Total Days Simulated</p>
         </div>
       </div>
     </div>
