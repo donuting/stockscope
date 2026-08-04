@@ -177,13 +177,11 @@ function MarketMovers() {
           <h2 className="text-xl font-bold text-slate-50">Market Movers</h2>
           <p className="mt-1 text-sm text-slate-300">
             {user?.simDate
-              ? "Showcasing the top winners and losers over the past 30 trading days up to your simulated date. The list moves with you as you advance."
+              ? "Showcasing the top winners and losers over the past 30 trading days, The list updates with each new simulated day."
               : 'Over the most recent 30 trading days in the dataset. Log in to see this centered on your own simulated date.'}
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Note: The backend and database are hosted on free-tier services, which may take a few seconds to wake
-            up if they haven't been used recently. Please be patient if the first request takes longer than
-            expected.
+            Note: The backend and database are hosted on free-tier services. Please be patient if the first request takes longer than expected.
           </p>
         </div>
 
