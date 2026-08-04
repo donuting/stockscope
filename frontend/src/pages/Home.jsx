@@ -147,7 +147,7 @@ function SimulatorStatsPanel() {
 
   return (
     <div className="shrink-0 rounded-lg border border-bg-dark bg-bg-dark/50 px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Simulation Statistics</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Global Simulation Statistics</p>
       <div className="mt-2 flex gap-6">
         <div>
           <p className="font-mono text-lg text-crypto-green">{stats.totalTrades.toLocaleString()}</p>
