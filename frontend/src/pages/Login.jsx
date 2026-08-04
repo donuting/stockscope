@@ -14,15 +14,22 @@ export default function Login({ navigate }) {
   const [password, setPassword] = useState('')
   const [startDate, setStartDate] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [waking, setWaking] = useState(false)
 
   const handleSubmit = async (event) => {
     event.preventDefault()
     setSubmitting(true)
+    setWaking(false)
+
+    // A small indicator for the user to tell them the backend is waking
+    const wakeTimer = setTimeout(() => setWaking(true), 3000)
 
     const success =
       mode === 'login' ? await login(username, password) : await register(username, email, password, startDate)
 
+    clearTimeout(wakeTimer)
     setSubmitting(false)
+    setWaking(false)
 
     if (success) {
       navigate('portfolio')
@@ -105,12 +112,19 @@ export default function Login({ navigate }) {
 
           {authError && <p className="text-sm text-crypto-red">{authError}</p>}
 
+          {waking && (
+            <p className="text-sm text-slate-400">
+              Waking up the server — it sleeps when idle, so the first request after a while can take up to a
+              minute. Hang tight.
+            </p>
+          )}
+
           <button
             type="submit"
             disabled={submitting}
             className="w-full rounded-md bg-crypto-green px-4 py-2 font-semibold text-bg-dark transition-opacity hover:opacity-90 disabled:opacity-50"
           >
-            {submitting ? 'Please wait…' : mode === 'login' ? 'Log In' : 'Create Account'}
+            {submitting ? (waking ? 'Waking up the server…' : 'Please wait…') : mode === 'login' ? 'Log In' : 'Create Account'}
           </button>
         </form>
 
