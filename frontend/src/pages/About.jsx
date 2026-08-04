@@ -2,10 +2,10 @@ import { formatPrice } from '../utils/formatters'
 import PageContainer from '../components/layout/PageContainer'
 import TickerTape from '../components/TickerTape'
 
-// Fill these in with your real links.
-const GITHUB_URL = 'https://github.com/yourusername'
-const LINKEDIN_URL = 'https://linkedin.com/in/yourusername'
-const CREATOR_NAME = 'baked'
+const SOURCE_URL = 'https://gitfront.io/r/bakedpotats/8fpxh3F9oEEv/stockscope/'
+const GITHUB_URL = 'https://github.com/donuting'
+const LINKEDIN_URL = 'https://linkedin.com/in/brady-li-b7796a328/'
+const CREATOR_NAME = 'Brady Li'
 
 // Direction reflects what actually happened on each date — an up arrow
 // on a crash date would undercut the whole "real, no-lookahead history"
@@ -175,12 +175,12 @@ export default function About() {
             </p>
             <div className="mt-4 flex gap-6">
               <a
-                href={GITHUB_URL}
+                href={SOURCE_URL}
                 target="_blank"
                 rel="noreferrer"
                 className="font-mono text-sm text-slate-300 transition-colors hover:text-crypto-green"
               >
-                GitHub ↗
+                Source ↗
               </a>
               <a
                 href={LINKEDIN_URL}
@@ -189,6 +189,14 @@ export default function About() {
                 className="font-mono text-sm text-slate-300 transition-colors hover:text-crypto-green"
               >
                 LinkedIn ↗
+              </a>
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="font-mono text-sm text-slate-300 transition-colors hover:text-crypto-green"
+              >
+                GitHub ↗
               </a>
             </div>
           </div>
