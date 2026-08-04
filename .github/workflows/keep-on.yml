@@ -1,0 +1,24 @@
+name: Keep Backend Alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # every 10 minutes, 24/7 (Render/Azure sleep ~15 min idle)
+  workflow_dispatch:          # lets you trigger it manually from the Actions tab
+
+jobs:
+  ping-login:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hit the login endpoint
+        run: |
+          STATUS=$(curl -s -o /tmp/response.json -w "%{http_code}" --max-time 60 \
+            -X POST "${{ secrets.API_BASE_URL }}/auth/login" \
+            -H "Content-Type: application/json" \
+            -d "{\"username\":\"${{ secrets.KEEPALIVE_USERNAME }}\",\"password\":\"${{ secrets.KEEPALIVE_PASSWORD }}\"}")
+          echo "HTTP status: $STATUS"
+          cat /tmp/response.json
+          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
+            echo "Login succeeded — backend and DB are awake."
+          else
+            echo "::warning::Login ping returned $STATUS — backend may still be cold-starting or something's actually broken."
+          fi
