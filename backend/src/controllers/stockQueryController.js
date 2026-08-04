@@ -26,8 +26,10 @@ export const getAllStocks = async (req, res) => {
       take: 2,
     });
 
+    
     const [currentDate, previousDate] = recentDates.map((row) => row.date);
 
+    
     if (!currentDate) {
       return res.json([]);
     }
