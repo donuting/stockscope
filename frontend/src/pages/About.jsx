@@ -2,7 +2,7 @@ import { formatPrice } from '../utils/formatters'
 import PageContainer from '../components/layout/PageContainer'
 import TickerTape from '../components/TickerTape'
 
-const SOURCE_URL = 'https://gitfront.io/r/bakedpotats/8fpxh3F9oEEv/stockscope/'
+const SOURCE_URL = 'https://gitfront.io/r/bakedpotats/bia3BNoaSMVC/stockscope-showcase/'
 const GITHUB_URL = 'https://github.com/donuting'
 const LINKEDIN_URL = 'https://linkedin.com/in/brady-li-b7796a328/'
 const CREATOR_NAME = 'Brady Li'
