@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
-/* 1. Theme Configuration (Tailwind v4 syntax) */
 @theme {
-  /* This maps your custom colors from the blueprint so you can use them as utilities */
+  /* Page and panel surfaces */
   --color-bg-dark: #0f172a;
   --color-bg-card: #1e293b;
+
+  /* Gain and loss. */
   --color-crypto-green: #10b981;
   --color-crypto-red: #ef4444;
 }
 
-/* 2. Global Base Reset Styles */
 html,
 body,
 #root {
@@ -25,22 +25,18 @@ a {
   text-decoration: none;
 }
 
-/* 3. Custom Root Layout & Background */
 body {
   margin: 0;
-  /* Keeping your awesome radial glow and dark blue background gradient */
   background:
     radial-gradient(circle at top, rgba(16, 185, 129, 0.12), transparent 28%),
     linear-gradient(180deg, #0f172a 0%, #020617 100%);
-  color: #f8fafc; /* Crisp off-white text default */
+  color: #f8fafc;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* 4. Ticker tape scroll — used by the Home page signature element.
-   The strip renders two copies of the same list back to back, so
-   scrolling exactly -50% loops seamlessly. */
+/* Drives components/ui/TickerTape.jsx, which renders two identical halves. */
 @keyframes ticker-scroll {
   from {
     transform: translateX(0);

@@ -1,8 +1,17 @@
 [build]
 ignore = "[ \"$CONTEXT\" = \"production\" ]"
   base = "frontend"
-  # The command Netlify runs to build your project
   command = "npm run build"
-  
-  # Tell Netlify where the compiled files are (relative to the base folder)
-  publish = "dist" 
+  publish = "dist"
+
+# The session token lives in localStorage, so the CSP is the backstop against injected scripts.
+# connect-src allows any HTTPS origin because VITE_API_BASE_URL sets the API per build; replace
+# `https:` with that exact origin to tighten it.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

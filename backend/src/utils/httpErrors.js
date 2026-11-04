@@ -1,5 +1,17 @@
-export const createHttpError = (status, message) => {
-  const error = new Error(message);
-  error.status = status;
-  return error;
+/**
+ * Errors the client should see: the central handler returns a 4xx's message as is.
+ * Let anything unexpected propagate instead, and it becomes a generic 500.
+ */
+const UNIQUE_VIOLATION = 'P2002';
+
+export function createHttpError(status, message, details) {
+  return Object.assign(new Error(message), { status, details });
+}
+
+export const badRequest = (message) => createHttpError(400, message);
+export const notFound = (message) => createHttpError(404, message);
+
+/** For `.catch()` on a write: turns a unique-index collision into a 409 with this message. */
+export const conflictOnUniqueViolation = (message) => (error) => {
+  throw error?.code === UNIQUE_VIOLATION ? createHttpError(409, message) : error;
 };

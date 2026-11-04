@@ -1,22 +1,23 @@
+/** /api/stocks: public market data, plus one admin write. */
 import express from 'express';
-import stockQueryController from '../controllers/stockQueryController.js';
-import stockTransactionController from '../controllers/stockTransactionController.js';
+import {
+  getAllStocks,
+  getMarketMovers,
+  getStockAnalysis,
+  getStockHistory,
+} from '../controllers/stockQueryController.js';
+import { createOrUpdateStock } from '../controllers/stockAdminController.js';
+import { validateStockPayload } from '../validators/stockValidator.js';
+import { requireAdminKey } from '../middleware/requireAdminKey.js';
+import { validateBody } from '../middleware/validate.js';
 
 const router = express.Router();
 
-// GET /api/stocks/market-movers - Combined gainers+losers over the recent window (public)
-router.get('/market-movers', stockQueryController.getMarketMovers);
-
-// GET /api/stocks/:ticker/analysis - Returns, 52-week range, and current stats for one ticker (public)
-router.get('/:ticker/analysis', stockQueryController.getStockAnalysis);
-
-// GET /api/stocks/:ticker/history - Daily close series for a ticker over a range (public)
-router.get('/:ticker/history', stockQueryController.getStockHistory);
-
-// GET /api/stocks - Fetch all stocks
-router.get('/', stockQueryController.getAllStocks);
-
-// POST /api/stocks - Add or update a stock record
-router.post('/', stockTransactionController.createOrUpdateStock);
+// '/market-movers' must stay above the ':ticker' patterns, or it would match as a ticker.
+router.get('/market-movers', getMarketMovers);
+router.get('/:ticker/analysis', getStockAnalysis);
+router.get('/:ticker/history', getStockHistory);
+router.get('/', getAllStocks);
+router.post('/', requireAdminKey, validateBody(validateStockPayload, 'Invalid stock payload'), createOrUpdateStock);
 
 export default router;

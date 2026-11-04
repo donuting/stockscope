@@ -1,220 +1,57 @@
-import { API_BASE_URL, parseErrorMessage } from './apiConfig'
+/**
+ * Stock, trading, watchlist, and simulator endpoints. Reads take an optional `asOf`: the
+ * user's simDate, or nothing for the dataset's latest date. The backend gets the account
+ * from the token, so no call can ask about someone else's.
+ */
+import { request, toApiDate } from './httpClient'
+import { MOCK_STOCKS } from './mockStocks'
+import { MARKET_MOVERS_COUNT } from '../utils/constants'
 
-export const MOCK_STOCKS = [
-  { ticker: 'AAPL', name: 'Apple Inc.', price: 182.52, high: 184.1, low: 180.77, volume: 58234000, delta: 1.45 },
-  { ticker: 'NVDA', name: 'NVIDIA Corp.', price: 875.12, high: 882.4, low: 861.2, volume: 39122000, delta: 4.21 },
-  { ticker: 'TSLA', name: 'Tesla Inc.', price: 171.05, high: 174.9, low: 168.44, volume: 44118000, delta: -2.18 },
-  { ticker: 'MSFT', name: 'Microsoft Corp.', price: 420.55, high: 423.8, low: 417.9, volume: 26843000, delta: -0.12 },
-]
+const asOfParams = (asOf) => ({ asOf: asOf ? toApiDate(asOf) : undefined })
+const tickerPath = (ticker) => encodeURIComponent(ticker)
 
-const fallbackToMockStocks = (stocks) => (Array.isArray(stocks) && stocks.length > 0 ? stocks : MOCK_STOCKS)
-
-const authHeaders = (token) => ({
-  'Content-Type': 'application/json',
-  Authorization: `Bearer ${token}`,
-})
-
+/** In local development, a missing API or empty database falls back to mock data. Never in production. */
 export async function getStocks(asOf) {
-  try {
-    const params = new URLSearchParams()
+  const stocks = request('/stocks', { params: asOfParams(asOf) })
+  if (!import.meta.env.DEV) return stocks
 
-    if (asOf) {
-      params.set('asOf', new Date(asOf).toISOString().slice(0, 10))
+  return stocks.then(
+    (result) => (result.length > 0 ? result : MOCK_STOCKS),
+    (error) => {
+      console.warn('getStocks() falling back to mock data:', error)
+      return MOCK_STOCKS
     }
-
-    const query = params.toString() ? `?${params.toString()}` : ''
-    const response = await fetch(`${API_BASE_URL}/stocks${query}`)
-
-    if (!response.ok) {
-      throw new Error(`Failed to load stocks (${response.status})`)
-    }
-
-    const stocks = await response.json()
-    return fallbackToMockStocks(stocks)
-  } catch (error) {
-    // Covers both "database is empty" and "API unreachable" — either way
-    // the page still has something to render. Logged so a real backend
-    // failure doesn't disappear silently during development.
-    console.warn('getStocks() falling back to mock data:', error)
-    return MOCK_STOCKS
-  }
+  )
 }
 
-// Everything below requires an authenticated token — none of it accepts
-// a userId, since the backend derives that from the token itself.
+export const getMarketMovers = (asOf, limit = MARKET_MOVERS_COUNT) =>
+  request('/stocks/market-movers', { params: { limit, ...asOfParams(asOf) } })
 
-export async function getPortfolio(token) {
-  const response = await fetch(`${API_BASE_URL}/portfolio`, {
-    headers: authHeaders(token),
-  })
+export const getStockAnalysis = (ticker, asOf) =>
+  request(`/stocks/${tickerPath(ticker)}/analysis`, { params: asOfParams(asOf) })
 
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
+export const getStockHistory = (ticker, range, asOf) =>
+  request(`/stocks/${tickerPath(ticker)}/history`, { params: { range, ...asOfParams(asOf) } })
 
-  return response.json()
-}
+export const getSimulatorStats = () => request('/simulator/stats')
 
-async function executeTradeRequest(token, side, ticker, quantity) {
-  const response = await fetch(`${API_BASE_URL}/trade/${side}`, {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: JSON.stringify({ ticker, quantity }),
-  })
+export const getPortfolio = (token) => request('/portfolio', { token })
 
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
+const executeTrade = (side) => (token, ticker, quantity) =>
+  request(`/trade/${side}`, { method: 'POST', token, body: { ticker, quantity } })
 
-  return response.json()
-}
+export const buyStock = executeTrade('buy')
+export const sellStock = executeTrade('sell')
 
-export const buyStock = (token, ticker, quantity) => executeTradeRequest(token, 'buy', ticker, quantity)
-export const sellStock = (token, ticker, quantity) => executeTradeRequest(token, 'sell', ticker, quantity)
+export const advanceSimDay = (token, days = 1) =>
+  request('/simulator/next-day', { method: 'POST', token, body: { days } })
 
-export async function advanceSimDay(token, days = 1) {
-  const response = await fetch(`${API_BASE_URL}/simulator/next-day`, {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: JSON.stringify({ days }),
-  })
+export const resetSimulation = (token, startDate) =>
+  request('/simulator/reset', { method: 'POST', token, body: { startDate } })
 
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
+export const getWatchlist = (token, asOf) => request('/watchlist', { token, params: asOfParams(asOf) })
 
-  return response.json()
-}
+export const addToWatchlist = (token, ticker) => request('/watchlist', { method: 'POST', token, body: { ticker } })
 
-// Restarts the simulation at a new start date — wipes holdings/transactions
-// and restores starting cash. The caller is responsible for confirming
-// this with the user before calling it; this function doesn't ask again.
-export async function resetSimulation(token, startDate) {
-  const response = await fetch(`${API_BASE_URL}/simulator/reset`, {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: JSON.stringify({ startDate }),
-  })
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
-
-// Public — no auth needed, used by the Home page. asOf anchors the
-// 30-day window; pass the logged-in user's simDate so it moves with
-// their simulation, or omit it to get the dataset's latest window.
-// Returns both gainers and losers from one call.
-export async function getMarketMovers(asOf, limit = 5) {
-  const params = new URLSearchParams({ limit: String(limit) })
-
-  if (asOf) {
-    params.set('asOf', new Date(asOf).toISOString().slice(0, 10))
-  }
-
-  const response = await fetch(`${API_BASE_URL}/stocks/market-movers?${params.toString()}`)
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
-
-// Public — no auth needed. Deep-dive on one ticker: returns, 52-week
-// range, current stats. asOf works the same as getMarketMovers.
-export async function getStockAnalysis(ticker, asOf) {
-  const params = new URLSearchParams()
-
-  if (asOf) {
-    params.set('asOf', new Date(asOf).toISOString().slice(0, 10))
-  }
-
-  const query = params.toString() ? `?${params.toString()}` : ''
-  const response = await fetch(`${API_BASE_URL}/stocks/${encodeURIComponent(ticker)}/analysis${query}`)
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
-
-// Public — no auth needed. Community-wide activity stats for the Home page.
-export async function getSimulatorStats() {
-  const response = await fetch(`${API_BASE_URL}/simulator/stats`)
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
-
-// Public — no auth needed. Daily close series for one ticker over a
-// range, for the Analysis page chart.
-export async function getStockHistory(ticker, range, asOf) {
-  const params = new URLSearchParams({ range })
-
-  if (asOf) {
-    params.set('asOf', new Date(asOf).toISOString().slice(0, 10))
-  }
-
-  const response = await fetch(`${API_BASE_URL}/stocks/${encodeURIComponent(ticker)}/history?${params.toString()}`)
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
-
-// Everything below requires an authenticated token.
-
-export async function getWatchlist(token, asOf) {
-  const params = new URLSearchParams()
-
-  if (asOf) {
-    params.set('asOf', new Date(asOf).toISOString().slice(0, 10))
-  }
-
-  const query = params.toString() ? `?${params.toString()}` : ''
-  const response = await fetch(`${API_BASE_URL}/watchlist${query}`, {
-    headers: authHeaders(token),
-  })
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
-
-export async function addToWatchlist(token, ticker) {
-  const response = await fetch(`${API_BASE_URL}/watchlist`, {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: JSON.stringify({ ticker }),
-  })
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
-
-export async function removeFromWatchlist(token, ticker) {
-  const response = await fetch(`${API_BASE_URL}/watchlist/${encodeURIComponent(ticker)}`, {
-    method: 'DELETE',
-    headers: authHeaders(token),
-  })
-
-  if (!response.ok) {
-    throw new Error(await parseErrorMessage(response))
-  }
-
-  return response.json()
-}
+export const removeFromWatchlist = (token, ticker) =>
+  request(`/watchlist/${tickerPath(ticker)}`, { method: 'DELETE', token })

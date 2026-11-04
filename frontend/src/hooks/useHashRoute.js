@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-
-const VALID_PAGES = ['home', 'top', 'analysis', 'about', 'login', 'portfolio']
+import { DEFAULT_ROUTE_ID, isValidRouteId } from '../routes'
 
 function readPageFromHash() {
   const hash = window.location.hash.replace(/^#\/?/, '')
-  return VALID_PAGES.includes(hash) ? hash : 'home'
+  return isValidRouteId(hash) ? hash : DEFAULT_ROUTE_ID
 }
 
-/**
- * Syncs "current page" with the URL hash so refresh, back/forward,
- * and shareable links all work — without pulling in a router library.
- *
- * Returns [currentPage, navigate], matching the shape App.jsx already
- * passed down as [currentPage, setCurrentPage].
- */
 export function useHashRoute() {
   const [currentPage, setCurrentPage] = useState(readPageFromHash)
 
@@ -23,8 +15,10 @@ export function useHashRoute() {
     return () => window.removeEventListener('hashchange', handleHashChange)
   }, [])
 
+  // Only writes the hash: the listener above updates state, so clicks and Back behave alike.
   const navigate = useCallback((page) => {
-    if (!VALID_PAGES.includes(page)) return
+    if (!isValidRouteId(page)) return
+
     window.location.hash = `/${page}`
   }, [])
 

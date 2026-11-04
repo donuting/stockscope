@@ -1,9 +1,6 @@
-import 'dotenv/config';
+/** The one Prisma client. It pools connections itself, so never construct another per request. */
 import { PrismaClient } from '@prisma/client';
 import { PrismaMssql } from '@prisma/adapter-mssql';
+import { config } from '../config/env.js';
 
-const prisma = new PrismaClient({
-  adapter: new PrismaMssql(process.env.DATABASE_URL),
-});
-
-export { prisma };
+export const prisma = new PrismaClient({ adapter: new PrismaMssql(config.databaseUrl) });

@@ -1,21 +1,16 @@
-import jwt from 'jsonwebtoken';
+/** Verifies the Bearer token and sets req.userId, the only source of identity downstream. */
+import { verifyToken } from '../utils/tokens.js';
+import { createHttpError } from '../utils/httpErrors.js';
 
-// Verifies the Bearer token and attaches the authenticated user's id
-// to req.userId. Applied to every route that reads or mutates
-// per-user data (portfolio, trade, simulator, watchlist).
 export function authenticate(req, res, next) {
-  const header = req.headers.authorization || '';
-  const [scheme, token] = header.split(' ');
-
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
   if (scheme !== 'Bearer' || !token) {
-    return res.status(401).json({ error: 'Missing or malformed Authorization header' });
+    return next(createHttpError(401, 'Missing or malformed Authorization header'));
   }
 
-  try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    req.userId = payload.userId;
-    next();
-  } catch (error) {
-    res.status(401).json({ error: 'Invalid or expired token' });
-  }
+  const userId = verifyToken(token);
+  if (userId === null) return next(createHttpError(401, 'Invalid or expired token'));
+
+  req.userId = userId;
+  next();
 }

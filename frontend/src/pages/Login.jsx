@@ -1,141 +1,140 @@
+/** Combined log in / create account form, since the two share most of their fields. */
 import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
-import { SIM_MIN_DATE, SIM_MAX_DATE } from '../utils/constants'
+import { SIM_MAX_DATE, SIM_MIN_DATE } from '../utils/constants'
 import PageContainer from '../components/layout/PageContainer'
+import Button from '../components/ui/Button'
+import Card from '../components/ui/Card'
+import StatusMessage from '../components/ui/StatusMessage'
+import TextInput from '../components/ui/TextInput'
 
-const inputClasses =
-  'mt-1 w-full rounded-md border border-slate-700 bg-bg-dark px-3 py-2 text-slate-50 focus:border-crypto-green focus:outline-none'
+// These mirror the backend's validators/authValidator.js for quick feedback, and apply
+// only when registering, so accounts that predate a rule can still sign in.
+const MIN_PASSWORD_LENGTH = 8
+const MAX_PASSWORD_LENGTH = 72
+const MIN_USERNAME_LENGTH = 3
+const MAX_USERNAME_LENGTH = 32
+const USERNAME_PATTERN = '[A-Za-z0-9_.\\-]+'
+const MAX_EMAIL_LENGTH = 254
+
+// How long a request runs before we explain that the free-tier server may be asleep.
+const WAKE_NOTICE_DELAY_MS = 3000
 
 export default function Login({ navigate }) {
-  const { login, register, authError } = useAuth()
-  const [mode, setMode] = useState('login')
+  const { login, register } = useAuth()
+  const [isRegistering, setIsRegistering] = useState(false)
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [startDate, setStartDate] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [waking, setWaking] = useState(false)
+  const [error, setError] = useState('')
+
+  const title = isRegistering ? 'Create Account' : 'Log In'
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    setError('')
     setSubmitting(true)
-    setWaking(false)
+    const wakeTimer = setTimeout(() => setWaking(true), WAKE_NOTICE_DELAY_MS)
 
-    // A small indicator for the user to tell them the backend is waking
-    const wakeTimer = setTimeout(() => setWaking(true), 3000)
-
-    const success =
-      mode === 'login' ? await login(username, password) : await register(username, email, password, startDate)
-
-    clearTimeout(wakeTimer)
-    setSubmitting(false)
-    setWaking(false)
-
-    if (success) {
+    try {
+      await (isRegistering ? register(username, email, password, startDate) : login(username, password))
       navigate('portfolio')
+    } catch (requestError) {
+      setError(requestError.message || `${title} failed`)
+    } finally {
+      clearTimeout(wakeTimer)
+      setWaking(false)
+      setSubmitting(false)
     }
+  }
+
+  const toggleMode = () => {
+    setError('')
+    setIsRegistering((current) => !current)
   }
 
   return (
     <PageContainer size="narrow">
-      <div className="mx-auto mt-8 max-w-md rounded-xl border border-bg-card bg-bg-card p-8">
-        <h2 className="text-2xl font-bold text-slate-50">
-          {mode === 'login' ? 'Log In' : 'Create Account'}
-        </h2>
-
+      <Card radius="xl" padding="none" className="mx-auto mt-8 max-w-md p-8">
+        <h2 className="text-2xl font-bold text-slate-50">{title}</h2>
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="username" className="block text-sm font-medium text-slate-300">
-              Username
-            </label>
-            <input
-              id="username"
-              type="text"
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
+          <TextInput
+            id="username"
+            label="Username"
+            autoComplete="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            required
+            {...(isRegistering && {
+              minLength: MIN_USERNAME_LENGTH,
+              maxLength: MAX_USERNAME_LENGTH,
+              pattern: USERNAME_PATTERN,
+              hint: `${MIN_USERNAME_LENGTH}-${MAX_USERNAME_LENGTH} characters: letters, digits, _ . -`,
+            })}
+          />
+          {isRegistering && (
+            <TextInput
+              id="email"
+              type="email"
+              label="Email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               required
-              className={inputClasses}
+              maxLength={MAX_EMAIL_LENGTH}
             />
-          </div>
-
-          {mode === 'register' && (
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-300">
-                Email
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                className={inputClasses}
-              />
-            </div>
           )}
-
-          <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-300">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              minLength={mode === 'register' ? 8 : undefined}
-              className={inputClasses}
+          <TextInput
+            id="password"
+            type="password"
+            label="Password"
+            autoComplete={isRegistering ? 'new-password' : 'current-password'}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            minLength={isRegistering ? MIN_PASSWORD_LENGTH : undefined}
+            maxLength={isRegistering ? MAX_PASSWORD_LENGTH : undefined}
+          />
+          {isRegistering && (
+            <TextInput
+              id="startDate"
+              type="date"
+              label="Starting date (optional)"
+              hint={`Leave blank to start on ${SIM_MIN_DATE}. If you pick a weekend or holiday, you'll be moved to the next trading day.`}
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              min={SIM_MIN_DATE}
+              max={SIM_MAX_DATE}
             />
-          </div>
-
-          {mode === 'register' && (
-            <div>
-              <label htmlFor="startDate" className="block text-sm font-medium text-slate-300">
-                Starting date <span className="text-slate-500">(optional)</span>
-              </label>
-              <input
-                id="startDate"
-                type="date"
-                value={startDate}
-                onChange={(event) => setStartDate(event.target.value)}
-                min={SIM_MIN_DATE}
-                max={SIM_MAX_DATE}
-                className={inputClasses}
-              />
-              <p className="mt-1 text-xs text-slate-500">
-                Leave blank to start on {SIM_MIN_DATE}. If you pick a weekend or holiday, you'll be moved
-                to the next trading day.
-              </p>
-            </div>
           )}
-
-          {authError && <p className="text-sm text-crypto-red">{authError}</p>}
-
-          {waking && (
-            <p className="text-sm text-slate-400">
-              Waking up the server — it sleeps when idle, so the first request after a while can take up to a
-              minute. Hang tight.
-            </p>
-          )}
-
-          <button
+          <StatusMessage tone="error" className="text-sm">
+            {error}
+          </StatusMessage>
+          <StatusMessage tone="loading" className="text-sm">
+            {waking &&
+              'Waking up the server. It sleeps when idle, so the first request after a while can take up to a minute. Hang tight.'}
+          </StatusMessage>
+          <Button
             type="submit"
-            disabled={submitting}
-            className="w-full rounded-md bg-crypto-green px-4 py-2 font-semibold text-bg-dark transition-opacity hover:opacity-90 disabled:opacity-50"
+            size="lg"
+            loading={submitting}
+            loadingLabel={waking ? 'Waking up the server…' : 'Please wait…'}
+            className="font-semibold"
           >
-            {submitting ? (waking ? 'Waking up the server…' : 'Please wait…') : mode === 'login' ? 'Log In' : 'Create Account'}
-          </button>
+            {title}
+          </Button>
         </form>
-
         <button
           type="button"
-          onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
-          className="mt-4 text-sm text-slate-400 hover:text-crypto-green"
+          onClick={toggleMode}
+          className="mt-4 text-sm text-slate-400 transition-colors hover:text-crypto-green"
         >
-          {mode === 'login' ? "Don't have an account? Register" : 'Already have an account? Log in'}
+          {isRegistering ? 'Already have an account? Log in' : "Don't have an account? Register"}
         </button>
-      </div>
+      </Card>
     </PageContainer>
   )
 }

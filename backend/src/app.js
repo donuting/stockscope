@@ -1,48 +1,43 @@
+/** Builds the Express app. server.js starts it; tests import it without binding a port. */
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import { config } from './config/env.js';
 import stockRoutes from './routes/stockRoute.js';
 import portfolioRoutes from './routes/portfolioRoute.js';
 import tradeRoutes from './routes/tradeRoute.js';
 import authRoutes from './routes/authRoute.js';
 import simulatorRoutes from './routes/simulatorRoute.js';
 import watchlistRoutes from './routes/watchlistRoute.js';
-import { buildApiOverview } from './data/apiInfo.js';
+import { API_OVERVIEW } from './data/apiInfo.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { apiLimiter } from './middleware/rateLimiters.js';
 
-const app = express();
-const PORT = process.env.PORT || 8000;
+// Every legitimate payload is a handful of short fields.
+const MAX_BODY_SIZE = '10kb';
 
-// Enable CORS for your React frontend (typically runs on port 5173 or 3000)
-app.use(cors());
-app.use(express.json());
+export function createApp() {
+  const app = express();
 
-// API Routes
-app.use('/api/stocks', stockRoutes);
-app.use('/api/portfolio', portfolioRoutes);
-app.use('/api/trade', tradeRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/simulator', simulatorRoutes);
-app.use('/api/watchlist', watchlistRoutes);
+  app.set('trust proxy', config.trustProxy);
+  app.use(helmet());
+  app.use(cors({ origin: config.corsOrigins.includes('*') ? true : config.corsOrigins }));
+  app.use('/api', apiLimiter);
+  app.use(express.json({ limit: MAX_BODY_SIZE }));
 
-app.get('/', (req, res) => {
-  res.json(buildApiOverview(PORT));
-});
+  const overview = (req, res) => res.json(API_OVERVIEW);
+  app.get('/', overview);
+  app.get('/api', overview);
 
-app.get('/api', (req, res) => {
-  res.json(buildApiOverview(PORT));
-});
+  app.use('/api/stocks', stockRoutes);
+  app.use('/api/portfolio', portfolioRoutes);
+  app.use('/api/trade', tradeRoutes);
+  app.use('/api/auth', authRoutes);
+  app.use('/api/simulator', simulatorRoutes);
+  app.use('/api/watchlist', watchlistRoutes);
 
-// Catch anything that didn't match a route above
-app.use((req, res) => {
-  res.status(404).json({ error: `Route ${req.method} ${req.originalUrl} not found` });
-});
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
-// Centralized error handler — catches anything passed to next(err)
-// eslint-disable-next-line no-unused-vars
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ error: 'Internal server error' });
-});
-
-app.listen(PORT, () => {
-  console.log(`Server is running smoothly on http://localhost:${PORT}`);
-});
+  return app;
+}

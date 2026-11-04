@@ -69,7 +69,7 @@ The frontend and backend are separate deployable projects communicating over a R
 ```bash
 cd backend
 npm install
-# .env: DATABASE_URL=<your SQL Server connection string>, JWT_SECRET=<any random string>
+cp .env.example .env   # then fill in DATABASE_URL and JWT_SECRET (32+ random characters)
 npx prisma generate
 npm start
 ```
@@ -82,8 +82,26 @@ npm install
 npm run dev
 ```
 
+**Checks**
+```bash
+(cd backend && npm test)                     # API tests (no database needed — Prisma is mocked)
+(cd frontend && npm test && npm run lint)    # component/unit tests; ESLint incl. jsx-a11y
+```
+
+**Schema changes**
+
+The schema is applied with `npx prisma db push`. One-off SQL for changes that drop data lives in `backend/prisma/sql/`, with instructions at the top of each file.
+
 ## Deployment
 
 Currently deployed with the frontend on Netlify, the API on Render, and the database on Azure SQL. `VITE_API_BASE_URL` is baked into the frontend at build time, so changing it requires a fresh Netlify deploy, not just an updated environment variable.
+
+On the API host, set (see `backend/.env.example`):
+
+- `CORS_ORIGINS` to the frontend's origin. It defaults to localhost only, so without it browsers refuse every response from the deployed API.
+- `TRUST_PROXY` to the number of proxies in front of the app. Without it, every request appears to come from the host's proxy, so all visitors share a single rate-limit bucket.
+- `NODE_ENV=production`, and a `JWT_SECRET` of at least 32 characters.
+
+The `Keep Backend Alive` workflow needs only the `API_BASE_URL` repository secret, including the `/api` suffix.
 
 Enjoy your own simulated journey!

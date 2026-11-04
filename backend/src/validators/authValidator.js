@@ -1,44 +1,48 @@
+/** Registration and login payloads. Each validator returns a list of problems, empty when valid. */
 import { validateStartDate } from './simulatorValidator.js';
 
 const USERNAME_MIN_LENGTH = 3;
+const USERNAME_MAX_LENGTH = 32;
+const USERNAME_PATTERN = /^[A-Za-z0-9_.-]+$/;
 const PASSWORD_MIN_LENGTH = 8;
+// bcrypt silently ignores everything past 72 bytes, so longer passwords are refused rather than truncated.
+const PASSWORD_MAX_BYTES = 72;
+const EMAIL_MAX_LENGTH = 254;
+// Deliberately permissive: truly validating an address means sending to it.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validateRegisterPayload(body = {}) {
-  const errors = [];
-  const { username, email, password, startDate } = body;
-
-  if (typeof username !== 'string' || username.trim().length < USERNAME_MIN_LENGTH) {
-    errors.push(`"username" must be at least ${USERNAME_MIN_LENGTH} characters`);
-  }
-
-  if (typeof email !== 'string' || !EMAIL_PATTERN.test(email)) {
-    errors.push('"email" must be a valid email address');
-  }
-
-  if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) {
-    errors.push(`"password" must be at least ${PASSWORD_MIN_LENGTH} characters`);
-  }
-
-  // startDate is optional here — registerUser falls back to
-  // SIMULATOR_START_DATE when it's not provided.
-  const startDateResult = validateStartDate(startDate, { required: false });
-  errors.push(...startDateResult.errors);
-
-  return { valid: errors.length === 0, errors };
+function usernameErrors(username) {
+  const isRightLength =
+    typeof username === 'string' && username.length >= USERNAME_MIN_LENGTH && username.length <= USERNAME_MAX_LENGTH;
+  if (!isRightLength) return [`"username" must be ${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} characters`];
+  return USERNAME_PATTERN.test(username)
+    ? []
+    : ['"username" may only contain letters, digits, underscores, dots, and hyphens'];
 }
 
-export function validateLoginPayload(body = {}) {
-  const errors = [];
-  const { username, password } = body;
-
-  if (typeof username !== 'string' || username.trim().length === 0) {
-    errors.push('"username" is required');
+function passwordErrors(password) {
+  if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) {
+    return [`"password" must be at least ${PASSWORD_MIN_LENGTH} characters`];
   }
+  return Buffer.byteLength(password, 'utf8') > PASSWORD_MAX_BYTES
+    ? [`"password" must be at most ${PASSWORD_MAX_BYTES} bytes`]
+    : [];
+}
 
-  if (typeof password !== 'string' || password.length === 0) {
-    errors.push('"password" is required');
-  }
+export function validateRegisterPayload({ username, email, password, startDate }) {
+  const isValidEmail = typeof email === 'string' && email.length <= EMAIL_MAX_LENGTH && EMAIL_PATTERN.test(email);
+  return [
+    ...usernameErrors(username),
+    ...(isValidEmail ? [] : ['"email" must be a valid email address']),
+    ...passwordErrors(password),
+    ...validateStartDate(startDate),
+  ];
+}
 
-  return { valid: errors.length === 0, errors };
+// Registration's rules aren't applied here, so accounts that predate them can still log in.
+export function validateLoginPayload({ username, password }) {
+  return [
+    ...(typeof username === 'string' && username.trim() ? [] : ['"username" is required']),
+    ...(typeof password === 'string' && password ? [] : ['"password" is required']),
+  ];
 }

@@ -1,15 +1,16 @@
-/**
- * Shared page wrapper. Replaces the padding/maxWidth/margin inline
- * style object that was copy-pasted into every page component.
- *
- * size="narrow" -> 800px  (About)
- * size="wide"   -> 1200px (Home, Analysis, TopStocks) — default
- */
-export default function PageContainer({ children, size = 'wide', className = '' }) {
-  const width = size === 'narrow' ? 'max-w-[800px]' : 'max-w-[1200px]'
+const MAX_WIDTH_CLASSES = {
+  wide: 'max-w-[1200px]',
+  narrow: 'max-w-[800px]',
+}
 
+const SPACING_CLASSES = {
+  default: 'py-8',
+  hero: 'py-16',
+}
+
+export default function PageContainer({ children, size = 'wide', spacing = 'default' }) {
   return (
-    <main className={`mx-auto px-8 py-8 ${width} ${className}`}>
+    <main className={`mx-auto px-8 ${MAX_WIDTH_CLASSES[size]} ${SPACING_CLASSES[spacing]}`}>
       {children}
     </main>
   )

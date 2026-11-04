@@ -6,23 +6,18 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// The ticker roster: identity and classification only. Prices live in PriceHistory.
 model Stock {
   id        Int      @id @default(autoincrement())
   ticker    String   @unique
   name      String?
   sector    String?
-  price     Float
-  high      Float
-  low       Float
-  volume    BigInt
-  delta     Float    // Daily price change percentage
   updatedAt DateTime @default(now()) @updatedAt
 
   priceHistory PriceHistory[]
 }
 
-// One row per ticker per trading day. This is the actual time series the
-// simulator plays through — Stock above only ever holds the latest values.
+// One row per ticker per trading day: the time series the simulator plays through.
 model PriceHistory {
   id     Int      @id @default(autoincrement())
   ticker String
@@ -41,17 +36,12 @@ model PriceHistory {
 }
 
 model User {
-  // Back to autoincrement: with real registration, the database is the
-  // only thing that ever assigns an id — nothing explicitly inserts one
-  // anymore, so SQL Server's IDENTITY column is safe to use again.
   id           Int           @id @default(autoincrement())
   username     String        @unique
   email        String        @unique
   passwordHash String
   cashBalance  Float         @default(100000)
-  // The user's position in the simulated timeline. Set once at
-  // registration to SIMULATOR_START_DATE, only ever advances via the
-  // (upcoming) "next day" action — never tied to the real calendar date.
+  // The user's position in the simulated timeline, independent of the real calendar.
   simDate      DateTime      @db.Date
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
