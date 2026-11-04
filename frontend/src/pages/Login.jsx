@@ -1,6 +1,7 @@
 /** Combined log in / create account form, since the two share most of their fields. */
 import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
+import { useServerWaking } from '../hooks/useServerWaking'
 import { SIM_MAX_DATE, SIM_MIN_DATE } from '../utils/constants'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/ui/Button'
@@ -17,9 +18,6 @@ const MAX_USERNAME_LENGTH = 32
 const USERNAME_PATTERN = '[A-Za-z0-9_.\\-]+'
 const MAX_EMAIL_LENGTH = 254
 
-// How long a request runs before we explain that the free-tier server may be asleep.
-const WAKE_NOTICE_DELAY_MS = 3000
-
 export default function Login({ navigate }) {
   const { login, register } = useAuth()
   const [isRegistering, setIsRegistering] = useState(false)
@@ -28,7 +26,7 @@ export default function Login({ navigate }) {
   const [password, setPassword] = useState('')
   const [startDate, setStartDate] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [waking, setWaking] = useState(false)
+  const waking = useServerWaking()
   const [error, setError] = useState('')
 
   const title = isRegistering ? 'Create Account' : 'Log In'
@@ -37,7 +35,6 @@ export default function Login({ navigate }) {
     event.preventDefault()
     setError('')
     setSubmitting(true)
-    const wakeTimer = setTimeout(() => setWaking(true), WAKE_NOTICE_DELAY_MS)
 
     try {
       await (isRegistering ? register(username, email, password, startDate) : login(username, password))
@@ -45,8 +42,6 @@ export default function Login({ navigate }) {
     } catch (requestError) {
       setError(requestError.message || `${title} failed`)
     } finally {
-      clearTimeout(wakeTimer)
-      setWaking(false)
       setSubmitting(false)
     }
   }
@@ -112,10 +107,6 @@ export default function Login({ navigate }) {
           )}
           <StatusMessage tone="error" className="text-sm">
             {error}
-          </StatusMessage>
-          <StatusMessage tone="loading" className="text-sm">
-            {waking &&
-              'Waking up the server. It sleeps when idle, so the first request after a while can take up to a minute. Hang tight.'}
           </StatusMessage>
           <Button
             type="submit"
