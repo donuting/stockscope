@@ -5,20 +5,19 @@ on:
     - cron: '*/10 * * * *'   # every 10 minutes, 24/7 (Render/Azure sleep ~15 min idle)
   workflow_dispatch:          # lets you trigger it manually from the Actions tab
 
+permissions: {}
+
 jobs:
-  ping-login:
+  ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Hit the login endpoint
+      # A public endpoint that queries the database wakes both, with no credentials to store or leak.
+      - name: Hit the stats endpoint
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
-          STATUS=$(curl -s -o /tmp/response.json -w "%{http_code}" --max-time 60 \
-            -X POST "${{ secrets.API_BASE_URL }}/auth/login" \
-            -H "Content-Type: application/json" \
-            -d "{\"username\":\"${{ secrets.KEEPALIVE_USERNAME }}\",\"password\":\"${{ secrets.KEEPALIVE_PASSWORD }}\"}")
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 "$API_BASE_URL/simulator/stats")
           echo "HTTP status: $STATUS"
-          cat /tmp/response.json
-          if [ "$STATUS" -ge 200 ] && [ "$STATUS" -lt 300 ]; then
-            echo "Login succeeded — backend and DB are awake."
-          else
-            echo "::warning::Login ping returned $STATUS — backend may still be cold-starting or something's actually broken."
+          if [ "$STATUS" -lt 200 ] || [ "$STATUS" -ge 300 ]; then
+            echo "::warning::Ping returned $STATUS. The backend may still be cold-starting, or something's broken."
           fi

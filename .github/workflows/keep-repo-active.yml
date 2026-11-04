@@ -2,7 +2,7 @@ name: Keep Repo Active
 
 # GitHub auto-disables scheduled workflows in public repos after 60 days
 # with no commits. This makes one trivial commit a month so the
-# keep-alive.yml schedule never gets silently switched off.
+# keep-on.yml schedule never gets silently switched off.
 
 on:
   schedule:

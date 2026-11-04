@@ -1,60 +1,36 @@
-const REQUIRED_FIELDS = ['ticker', 'price', 'high', 'low', 'volume', 'delta'];
-const NUMERIC_FIELDS = ['price', 'high', 'low', 'volume', 'delta'];
-const REQUIRED_TRADE_FIELDS = ['ticker', 'quantity'];
+/** Roster, trade, and watchlist payloads. Validators return a list of problems, empty when valid. */
+import { isValidTicker, MAX_TRADE_QUANTITY, toWholeNumber } from '../utils/stocks.js';
 
-/**
- * Validates a stock payload before it ever touches Prisma.
- * Returns { valid, errors } instead of throwing, so the controller
- * decides how to respond.
- */
-export function validateStockPayload(body = {}) {
-  const errors = [];
+const ROSTER_TEXT_MAX_LENGTH = 200;
 
-  for (const field of REQUIRED_FIELDS) {
-    if (body[field] === undefined || body[field] === null || body[field] === '') {
-      errors.push(`"${field}" is required`);
-    }
-  }
+const isMissing = (value) => value === undefined || value === null || value === '';
 
-  if (errors.length > 0) {
-    return { valid: false, errors };
-  }
-
-  if (typeof body.ticker !== 'string' || body.ticker.trim().length === 0) {
-    errors.push('"ticker" must be a non-empty string');
-  }
-
-  for (const field of NUMERIC_FIELDS) {
-    if (Number.isNaN(Number(body[field]))) {
-      errors.push(`"${field}" must be a number`);
-    }
-  }
-
-  return { valid: errors.length === 0, errors };
+function tickerErrors(ticker) {
+  if (isMissing(ticker)) return ['"ticker" is required'];
+  return isValidTicker(ticker) ? [] : ['"ticker" must be 1-10 letters, digits, dots, or hyphens'];
 }
 
-// userId is intentionally not validated here — it comes from the
-// authenticated JWT (req.userId), never from the request body.
-export function validateTradePayload(body = {}) {
-  const errors = [];
-
-  for (const field of REQUIRED_TRADE_FIELDS) {
-    if (body[field] === undefined || body[field] === null || body[field] === '') {
-      errors.push(`"${field}" is required`);
-    }
-  }
-
-  if (errors.length > 0) {
-    return { valid: false, errors };
-  }
-
-  if (typeof body.ticker !== 'string' || body.ticker.trim().length === 0) {
-    errors.push('"ticker" must be a non-empty string');
-  }
-
-  if (!Number.isInteger(Number(body.quantity)) || Number(body.quantity) <= 0) {
-    errors.push('"quantity" must be a positive integer');
-  }
-
-  return { valid: errors.length === 0, errors };
+function rosterTextErrors(field, value) {
+  if (isMissing(value)) return [];
+  if (typeof value !== 'string') return [`"${field}" must be a string`];
+  if (value.length > ROSTER_TEXT_MAX_LENGTH) return [`"${field}" must be at most ${ROSTER_TEXT_MAX_LENGTH} characters`];
+  return [];
 }
+
+function quantityErrors(rawQuantity) {
+  if (isMissing(rawQuantity)) return ['"quantity" is required'];
+  const quantity = toWholeNumber(rawQuantity);
+  if (quantity === null || quantity <= 0) return ['"quantity" must be a positive whole number'];
+  if (quantity > MAX_TRADE_QUANTITY) return [`"quantity" must be at most ${MAX_TRADE_QUANTITY.toLocaleString('en-US')}`];
+  return [];
+}
+
+export const validateStockPayload = ({ ticker, name, sector }) => [
+  ...tickerErrors(ticker),
+  ...rosterTextErrors('name', name),
+  ...rosterTextErrors('sector', sector),
+];
+
+export const validateTradePayload = ({ ticker, quantity }) => [...tickerErrors(ticker), ...quantityErrors(quantity)];
+
+export const validateWatchlistPayload = ({ ticker }) => tickerErrors(ticker);

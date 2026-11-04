@@ -1,10 +1,8 @@
-// Never send passwordHash back to the client.
-export function toPublicUser(user) {
-  return {
-    id: user.id,
-    username: user.username,
-    email: user.email,
-    cashBalance: user.cashBalance,
-    simDate: user.simDate,
-  };
-}
+/** An allowlist, so a new column (or passwordHash) can't reach a response just by existing. */
+export const toPublicUser = ({ id, username, email, cashBalance, simDate }) => ({
+  id,
+  username,
+  email,
+  cashBalance,
+  simDate,
+});

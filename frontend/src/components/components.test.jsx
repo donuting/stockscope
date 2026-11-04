@@ -1,0 +1,193 @@
+import { describe, expect, it, vi } from 'vitest'
+import { act, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useState } from 'react'
+import ErrorBoundary from './layout/ErrorBoundary'
+import StatusMessage from './ui/StatusMessage'
+import { AuthProvider } from '../context/AuthContext'
+import { useAuth } from '../hooks/useAuth'
+import Login from '../pages/Login'
+import SimClock from './layout/SimClock'
+
+vi.mock('../services/authApi', () => ({
+  getCurrentUserRequest: vi.fn(),
+  loginRequest: vi.fn(),
+  registerRequest: vi.fn(),
+}))
+
+const authApi = await import('../services/authApi')
+
+describe('ErrorBoundary', () => {
+  function Bomb({ explode }) {
+    if (explode) {
+      throw new Error('render failure')
+    }
+
+    return <p>page content</p>
+  }
+
+  function Harness() {
+    const [explode, setExplode] = useState(true)
+
+    return (
+      <>
+        <button type="button" onClick={() => setExplode(false)}>
+          fix it
+        </button>
+        <ErrorBoundary>
+          <Bomb explode={explode} />
+        </ErrorBoundary>
+      </>
+    )
+  }
+
+  it('replaces a crashed page with a message and recovers on retry', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    render(<Harness />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(/something went wrong/i)
+    // Siblings outside the boundary keep working.
+    await user.click(screen.getByRole('button', { name: 'fix it' }))
+    await user.click(screen.getByRole('button', { name: /try again/i }))
+
+    expect(screen.getByText('page content')).toBeInTheDocument()
+  })
+})
+
+describe('StatusMessage', () => {
+  it('announces errors assertively and other messages politely', () => {
+    const { rerender } = render(<StatusMessage tone="error">Failed</StatusMessage>)
+    expect(screen.getByRole('alert')).toHaveAttribute('aria-live', 'assertive')
+
+    rerender(<StatusMessage tone="info">Done</StatusMessage>)
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite')
+  })
+
+  it('renders nothing without content', () => {
+    const { container } = render(<StatusMessage tone="error">{''}</StatusMessage>)
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('AuthProvider session refresh', () => {
+  const storedSession = { token: 'stored-token', user: { username: 'trader', simDate: '2020-01-02' } }
+
+  function WhoAmI() {
+    const { user } = useAuth()
+    return <p>{user ? `signed in as ${user.username}` : 'signed out'}</p>
+  }
+
+  const renderWithStoredSession = () => {
+    localStorage.setItem('stockscope_auth', JSON.stringify(storedSession))
+    render(
+      <AuthProvider>
+        <WhoAmI />
+      </AuthProvider>
+    )
+  }
+
+  it('logs out when the server rejects the stored token', async () => {
+    authApi.getCurrentUserRequest.mockRejectedValue(Object.assign(new Error('expired'), { status: 401 }))
+    renderWithStoredSession()
+
+    await waitFor(() => expect(screen.getByText('signed out')).toBeInTheDocument())
+    expect(localStorage.getItem('stockscope_auth')).toBeNull()
+  })
+
+  it('keeps the session through a network failure', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    authApi.getCurrentUserRequest.mockRejectedValue(Object.assign(new Error('offline'), { status: 0 }))
+    renderWithStoredSession()
+
+    await waitFor(() => expect(authApi.getCurrentUserRequest).toHaveBeenCalled())
+    expect(screen.getByText('signed in as trader')).toBeInTheDocument()
+  })
+
+  it('survives corrupt stored JSON', () => {
+    localStorage.setItem('stockscope_auth', '{not json')
+    render(
+      <AuthProvider>
+        <WhoAmI />
+      </AuthProvider>
+    )
+    expect(screen.getByText('signed out')).toBeInTheDocument()
+  })
+})
+
+describe('Login page', () => {
+  const renderLogin = (navigate = vi.fn()) => {
+    render(
+      <AuthProvider>
+        <Login navigate={navigate} />
+      </AuthProvider>
+    )
+    return navigate
+  }
+
+  it('labels every field', () => {
+    renderLogin()
+    expect(screen.getByLabelText('Username')).toBeInTheDocument()
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+  })
+
+  it('shows the server error and stays put on a failed login', async () => {
+    authApi.loginRequest.mockRejectedValue(new Error('Invalid username or password'))
+    const user = userEvent.setup()
+    const navigate = renderLogin()
+
+    await user.type(screen.getByLabelText('Username'), 'trader')
+    await user.type(screen.getByLabelText('Password'), 'wrong-password')
+    await user.click(screen.getByRole('button', { name: /log in/i }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password')
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('explains the wait when the server is slow to wake', async () => {
+    let finishLogin
+    authApi.loginRequest.mockReturnValue(new Promise((resolve) => (finishLogin = resolve)))
+    const user = userEvent.setup()
+    renderLogin()
+
+    await user.type(screen.getByLabelText('Username'), 'trader')
+    await user.type(screen.getByLabelText('Password'), 'right-password')
+    await user.click(screen.getByRole('button', { name: /log in/i }))
+
+    expect(screen.queryByText(/it sleeps when idle/i)).not.toBeInTheDocument()
+    expect(await screen.findByText(/it sleeps when idle/i, {}, { timeout: 4000 })).toBeInTheDocument()
+
+    await act(async () => finishLogin({ token: 't', user: { username: 'trader' } }))
+    expect(screen.queryByText(/it sleeps when idle/i)).not.toBeInTheDocument()
+  })
+
+  it('goes to the portfolio after a successful login', async () => {
+    authApi.loginRequest.mockResolvedValue({ token: 't', user: { username: 'trader' } })
+    const user = userEvent.setup()
+    const navigate = renderLogin()
+
+    await user.type(screen.getByLabelText('Username'), 'trader')
+    await user.type(screen.getByLabelText('Password'), 'right-password')
+    await user.click(screen.getByRole('button', { name: /log in/i }))
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('portfolio'))
+  })
+})
+
+describe('SimClock', () => {
+  it('shows why an advance failed instead of failing silently', async () => {
+    localStorage.setItem('stockscope_auth', JSON.stringify({ token: 't', user: { username: 'u', simDate: '2020-01-02' } }))
+    authApi.getCurrentUserRequest.mockResolvedValue({ user: { username: 'u', simDate: '2020-01-02' } })
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    const user = userEvent.setup()
+    render(
+      <AuthProvider>
+        <SimClock simDate="2020-01-02" />
+      </AuthProvider>
+    )
+
+    await user.click(screen.getByRole('button', { name: '+1 Day' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent(/can't reach/i)
+  })
+})

@@ -1,128 +1,182 @@
+/**
+ * Cash, holdings value, net worth, inline buy/sell, and restarting the simulation.
+ * Holdings are priced at simDate, which the navbar advances, so the fetch is keyed on it.
+ */
 import { useEffect, useState } from 'react'
+import { buyStock, getPortfolio, sellStock } from '../services/stockApi'
+import { deltaToneClass, formatDate, formatPrice, formatWholePrice } from '../utils/formatters'
+import { parseTradeQuantity, validateSellQuantity } from '../utils/trade'
+import { SIM_MAX_DATE, SIM_MIN_DATE, STARTING_CASH } from '../utils/constants'
 import { useAuth } from '../hooks/useAuth'
-import { getPortfolio, buyStock, sellStock } from '../services/stockApi'
-import { formatPrice, formatDate } from '../utils/formatters'
-import { SIM_MIN_DATE, SIM_MAX_DATE } from '../utils/constants'
-import { useQuantityInputs } from '../hooks/useQuantityInputs'
 import { useAsyncData } from '../hooks/useAsyncData'
+import { useQuantityInputs } from '../hooks/useQuantityInputs'
 import PageContainer from '../components/layout/PageContainer'
+import Button from '../components/ui/Button'
+import Card from '../components/ui/Card'
+import QuantityInput from '../components/ui/QuantityInput'
+import StatusMessage from '../components/ui/StatusMessage'
+import TextInput from '../components/ui/TextInput'
+import { Table, TableBody, TableEmptyRow, TableHead, Td, Th, Tr } from '../components/ui/Table'
+
+const TABLE_COLUMNS = ['Quantity', 'Avg Price', 'Market Value', 'Unrealized P&L', 'Action']
+const TABLE_COLUMN_COUNT = TABLE_COLUMNS.length + 1
+
+function TotalsTile({ label, value, highlight = false }) {
+  return (
+    <Card>
+      <p className="text-sm text-slate-400">{label}</p>
+      <p className={`mt-1 font-mono text-xl ${highlight ? 'text-crypto-green' : 'text-slate-50'}`}>
+        {formatPrice(value)}
+      </p>
+    </Card>
+  )
+}
+
+function ResetSimulationPanel({ onReset }) {
+  const [newStartDate, setNewStartDate] = useState('')
+  const [resetting, setResetting] = useState(false)
+  const [error, setError] = useState('')
+
+  const handleReset = async () => {
+    if (!newStartDate) {
+      setError('Pick a date first.')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Restart your simulation on ${newStartDate}? This will reset your cash balance to ` +
+        `${formatWholePrice(STARTING_CASH)} and permanently remove all current holdings and ` +
+        `transaction history. This cannot be undone.`
+    )
+    if (!confirmed) return
+
+    setError('')
+    setResetting(true)
+
+    try {
+      await onReset(newStartDate)
+      setNewStartDate('')
+    } catch (requestError) {
+      setError(requestError.message || 'Failed to reset simulation.')
+    } finally {
+      setResetting(false)
+    }
+  }
+
+  return (
+    <Card className="mt-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <label htmlFor="newStartDate" className="block text-sm font-medium text-slate-300">
+            Restart simulation on a different date.
+          </label>
+          <p className="mt-0.5 text-xs text-slate-400">
+            This wipes your current holdings and resets your cash balance to{' '}
+            {formatWholePrice(STARTING_CASH)} at the new start date.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <TextInput
+            id="newStartDate"
+            type="date"
+            value={newStartDate}
+            onChange={(event) => setNewStartDate(event.target.value)}
+            min={SIM_MIN_DATE}
+            max={SIM_MAX_DATE}
+            fullWidth={false}
+          />
+          <Button variant="danger" onClick={handleReset} loading={resetting} loadingLabel="Resetting…">
+            Reset Simulation
+          </Button>
+        </div>
+      </div>
+      <StatusMessage tone="error" className="mt-3 text-sm">
+        {error}
+      </StatusMessage>
+    </Card>
+  )
+}
+
+function HoldingRow({ holding, quantity, onQuantityChange, pending, onBuy, onSell }) {
+  const { ticker } = holding
+
+  return (
+    <Tr>
+      <Td mono className="font-semibold text-slate-50">
+        {ticker}
+      </Td>
+      <Td align="right" mono className="text-slate-50">
+        {holding.quantity}
+      </Td>
+      <Td align="right" mono className="text-slate-50">
+        {formatPrice(holding.averagePrice)}
+      </Td>
+      <Td align="right" mono className="text-slate-50">
+        {formatPrice(holding.marketValue)}
+      </Td>
+      <Td align="right" mono className={deltaToneClass(holding.unrealizedPnl)}>
+        {formatPrice(holding.unrealizedPnl)}
+      </Td>
+      <Td>
+        <div className="flex items-center justify-end gap-2">
+          <QuantityInput ticker={ticker} value={quantity} onValueChange={onQuantityChange} />
+          <Button variant="buy" size="sm" onClick={onBuy} disabled={pending}>
+            Buy
+          </Button>
+          <Button variant="sell" size="sm" onClick={onSell} disabled={pending}>
+            Sell
+          </Button>
+        </div>
+      </Td>
+    </Tr>
+  )
+}
 
 export default function Portfolio({ navigate }) {
   const { token, isAuthenticated, user, resetSimulation } = useAuth()
   const [actionError, setActionError] = useState('')
   const [getQuantity, setQuantity] = useQuantityInputs()
-  const [buyingTicker, setBuyingTicker] = useState(null)
-  const [newStartDate, setNewStartDate] = useState('')
-  const [resetting, setResetting] = useState(false)
-
-  // Bumped after a successful trade to force a refetch below, since the
-  // trade itself doesn't change simDate or anything else already in the
-  // fetch key.
+  const [pendingTicker, setPendingTicker] = useState(null)
+  // Bumped after a trade, which changes holdings without changing simDate.
   const [reloadNonce, setReloadNonce] = useState(0)
 
   useEffect(() => {
-    if (!isAuthenticated) {
-      navigate('login')
-    }
+    if (!isAuthenticated) navigate('login')
   }, [isAuthenticated, navigate])
 
-  // Re-fetches whenever the simulated date advances (triggered from the
-  // Navbar's Next Day button, not from this component) or a trade bumps
-  // reloadNonce — this is what keeps holdings/net worth in sync without
-  // Portfolio and Navbar needing to coordinate directly.
   const requestKey = isAuthenticated ? `${user?.simDate ?? ''}|${reloadNonce}` : null
   const { data: portfolio, error, loading } = useAsyncData(requestKey, () => getPortfolio(token))
 
-  const handleBuy = async (ticker) => {
-    setActionError('')
+  const submitTrade = async (holding, trade, validate) => {
+    const { ticker } = holding
+    const { quantity, error: quantityError } = parseTradeQuantity(getQuantity(ticker))
+    const problem = quantityError ?? validate?.(quantity, holding.quantity, ticker)
 
-    const quantity = Number.parseInt(getQuantity(ticker), 10)
+    setActionError(problem ?? '')
+    if (problem) return
 
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-      setActionError('Quantity must be a positive whole number.')
-      return
-    }
-
-    setBuyingTicker(ticker)
-
+    setPendingTicker(ticker)
     try {
-      await buyStock(token, ticker, quantity)
+      await trade(token, ticker, quantity)
       setReloadNonce((count) => count + 1)
     } catch (requestError) {
       setActionError(requestError.message || 'Trade failed')
     } finally {
-      setBuyingTicker(null)
+      setPendingTicker(null)
     }
   }
 
-  const handleSell = async (ticker, maxQuantity) => {
-    setActionError('')
+  if (!isAuthenticated) return null
 
-    const quantity = Number.parseInt(getQuantity(ticker), 10)
-
-    if (!Number.isInteger(quantity) || quantity <= 0) {
-      setActionError('Quantity must be a positive whole number.')
-      return
-    }
-
-    if (quantity > maxQuantity) {
-      setActionError(`You only own ${maxQuantity} share${maxQuantity === 1 ? '' : 's'} of ${ticker}.`)
-      return
-    }
-
-    try {
-      await sellStock(token, ticker, quantity)
-      setReloadNonce((count) => count + 1)
-    } catch (requestError) {
-      setActionError(requestError.message || 'Trade failed')
-    }
-  }
-
-  const handleResetSimulation = async () => {
-    if (!newStartDate) {
-      setActionError('Pick a date first.')
-      return
-    }
-
-    const confirmed = window.confirm(
-      `Restart your simulation on ${newStartDate}? This will reset your cash balance to $100,000 and permanently remove all current holdings and transaction history. This cannot be undone.`
-    )
-
-    if (!confirmed) {
-      return
-    }
-
-    setActionError('')
-    setResetting(true)
-    const success = await resetSimulation(newStartDate)
-    setResetting(false)
-
-    if (success) {
-      setNewStartDate('')
-    } else {
-      setActionError('Failed to reset simulation.')
-    }
-  }
-
-  if (!isAuthenticated) {
-    return null
-  }
-
-  if (loading) {
+  if (loading || error || !portfolio) {
     return (
       <PageContainer>
-        <p className="text-slate-400">Loading your portfolio...</p>
+        <StatusMessage tone={error ? 'error' : 'loading'}>{error || 'Loading your portfolio...'}</StatusMessage>
       </PageContainer>
     )
   }
 
-  if (error) {
-    return (
-      <PageContainer>
-        <p className="text-crypto-red">{error}</p>
-      </PageContainer>
-    )
-  }
+  const { totals, holdings } = portfolio
 
   return (
     <PageContainer>
@@ -132,119 +186,41 @@ export default function Portfolio({ navigate }) {
       {user?.simDate && (
         <p className="mt-1 font-mono text-sm text-slate-400">Simulated date: {formatDate(user.simDate)}</p>
       )}
-
-      <div className="mt-4 flex flex-col gap-4 rounded-lg border border-bg-card bg-bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-        {/* Left Column: Title and Subtext */}
-        <div>
-          <label htmlFor="newStartDate" className="block text-sm font-medium text-slate-300">
-            Restart simulation on a different date.
-          </label>
-          <p className="mt-0.5 text-xs text-slate-400">
-            This wipes your current holdings and cash balance back to $100,000 at the new start date.
-          </p>
-        </div>
-
-        {/* Right Column: Controls grouped together */}
-        <div className="flex items-center gap-3">
-          <input
-            id="newStartDate"
-            type="date"
-            value={newStartDate}
-            onChange={(event) => setNewStartDate(event.target.value)}
-            min={SIM_MIN_DATE}
-            max={SIM_MAX_DATE}
-            className="rounded-md border border-slate-700 bg-bg-dark px-3 py-2 text-slate-50 focus:border-crypto-green focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={handleResetSimulation}
-            disabled={resetting}
-            className="rounded-md border border-crypto-red px-4 py-2 text-sm font-semibold text-crypto-red transition-colors hover:bg-crypto-red hover:text-slate-50 disabled:opacity-50"
-          >
-            {resetting ? 'Resetting…' : 'Reset Simulation'}
-          </button>
-        </div>
-      </div>
-
+      <ResetSimulationPanel onReset={resetSimulation} />
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-lg border border-bg-card bg-bg-card p-4">
-          <p className="text-sm text-slate-400">Cash Balance</p>
-          <p className="mt-1 font-mono text-xl text-slate-50">{formatPrice(portfolio.totals.cashBalance)}</p>
-        </div>
-        <div className="rounded-lg border border-bg-card bg-bg-card p-4">
-          <p className="text-sm text-slate-400">Holdings Value</p>
-          <p className="mt-1 font-mono text-xl text-slate-50">{formatPrice(portfolio.totals.holdingsValue)}</p>
-        </div>
-        <div className="rounded-lg border border-bg-card bg-bg-card p-4">
-          <p className="text-sm text-slate-400">Net Worth</p>
-          <p className="mt-1 font-mono text-xl text-crypto-green">{formatPrice(portfolio.totals.netWorth)}</p>
-        </div>
+        <TotalsTile label="Cash Balance" value={totals.cashBalance} />
+        <TotalsTile label="Holdings Value" value={totals.holdingsValue} />
+        <TotalsTile label="Net Worth" value={totals.netWorth} highlight />
       </div>
-
-      {actionError && <p className="mt-4 text-crypto-red">{actionError}</p>}
-
-      <table className="mt-8 w-full border-collapse">
-        <thead>
-          <tr className="text-left text-slate-400">
-            <th className="px-4 py-3.5">Ticker</th>
-            <th className="px-4 py-3.5 text-right">Quantity</th>
-            <th className="px-4 py-3.5 text-right">Avg Price</th>
-            <th className="px-4 py-3.5 text-right">Market Value</th>
-            <th className="px-4 py-3.5 text-right">Unrealized P&amp;L</th>
-            <th className="px-4 py-3.5 text-right">Action</th>
-          </tr>
-        </thead>
-        <tbody className="border-t border-bg-card">
-          {portfolio.holdings.map((holding) => (
-            <tr key={holding.ticker} className="border-b border-bg-card">
-              <td className="px-4 py-4 font-mono font-semibold text-slate-50">{holding.ticker}</td>
-              <td className="px-4 py-4 text-right font-mono text-slate-50">{holding.quantity}</td>
-              <td className="px-4 py-4 text-right font-mono text-slate-50">{formatPrice(holding.averagePrice)}</td>
-              <td className="px-4 py-4 text-right font-mono text-slate-50">{formatPrice(holding.marketValue)}</td>
-              <td
-                className={`px-4 py-4 text-right font-mono ${
-                  holding.unrealizedPnl >= 0 ? 'text-crypto-green' : 'text-crypto-red'
-                }`}
-              >
-                {formatPrice(holding.unrealizedPnl)}
-              </td>
-              <td className="px-4 py-4">
-                <div className="flex items-center justify-end gap-2">
-                  <input
-                    type="number"
-                    min="1"
-                    value={getQuantity(holding.ticker)}
-                    onChange={(event) => setQuantity(holding.ticker, event.target.value)}
-                    className="w-16 rounded-md border border-slate-700 bg-bg-dark px-2 py-1 text-right font-mono text-sm text-slate-50 focus:border-crypto-green focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleBuy(holding.ticker)}
-                    disabled={buyingTicker === holding.ticker}
-                    className="rounded-md border border-crypto-green px-3 py-1 text-sm text-crypto-green transition-colors hover:bg-crypto-green hover:text-bg-dark disabled:opacity-50"
-                  >
-                    {buyingTicker === holding.ticker ? 'Buying…' : 'Buy'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSell(holding.ticker, holding.quantity)}
-                    className="rounded-md border border-crypto-red px-3 py-1 text-sm text-crypto-red transition-colors hover:bg-crypto-red hover:text-slate-50"
-                  >
-                    Sell
-                  </button>
-                </div>
-              </td>
-            </tr>
+      <StatusMessage tone="error" className="mt-4">
+        {actionError}
+      </StatusMessage>
+      <Table className="mt-8">
+        <TableHead>
+          <Th>Ticker</Th>
+          {TABLE_COLUMNS.map((column) => (
+            <Th key={column} align="right">
+              {column}
+            </Th>
           ))}
-          {portfolio.holdings.length === 0 && (
-            <tr>
-              <td colSpan="6" className="px-4 py-4 text-slate-400">
-                No holdings yet — buy something from Top Stocks.
-              </td>
-            </tr>
+        </TableHead>
+        <TableBody>
+          {holdings.map((holding) => (
+            <HoldingRow
+              key={holding.ticker}
+              holding={holding}
+              quantity={getQuantity(holding.ticker)}
+              onQuantityChange={(value) => setQuantity(holding.ticker, value)}
+              pending={pendingTicker === holding.ticker}
+              onBuy={() => submitTrade(holding, buyStock)}
+              onSell={() => submitTrade(holding, sellStock, validateSellQuantity)}
+            />
+          ))}
+          {holdings.length === 0 && (
+            <TableEmptyRow colSpan={TABLE_COLUMN_COUNT}>No holdings yet — buy something from Top Stocks.</TableEmptyRow>
           )}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </PageContainer>
   )
 }

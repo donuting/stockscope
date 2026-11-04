@@ -1,10 +1,10 @@
+/** /api/portfolio: the authenticated user's holdings and net worth. */
 import express from 'express';
-import stockTransactionController from '../controllers/stockTransactionController.js';
+import { getPortfolio } from '../controllers/portfolioController.js';
 import { authenticate } from '../middleware/authenticate.js';
 
 const router = express.Router();
 
-// GET /api/portfolio - Load the authenticated user's portfolio and net worth
-router.get('/', authenticate, stockTransactionController.getPortfolio);
+router.get('/', authenticate, getPortfolio);
 
 export default router;

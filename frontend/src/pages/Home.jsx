@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
 import { getMarketMovers, getSimulatorStats } from '../services/stockApi'
-import { formatPrice } from '../utils/formatters'
+import { formatCount, formatPrice, formatWholePrice } from '../utils/formatters'
+import { MARKET_MOVERS_WINDOW_DAYS, SIM_MAX_DATE, SIM_MIN_DATE, STARTING_CASH } from '../utils/constants'
 import { useAuth } from '../hooks/useAuth'
 import { useAsyncData } from '../hooks/useAsyncData'
-import TickerTape from '../components/TickerTape'
+import PageContainer from '../components/layout/PageContainer'
+import Sparkline from '../components/charts/Sparkline'
+import Card from '../components/ui/Card'
+import DeltaValue from '../components/ui/DeltaValue'
+import TickerTape from '../components/ui/TickerTape'
+import { AsyncStatus } from '../components/ui/StatusMessage'
 
-const TICKER_ITEMS = [
+const TAPE_ITEMS = [
   { ticker: 'AAPL', price: 182.52, delta: 1.45 },
   { ticker: 'NVDA', price: 875.12, delta: 4.21 },
   { ticker: 'TSLA', price: 171.05, delta: -2.18 },
@@ -20,141 +25,66 @@ const TICKER_ITEMS = [
   { ticker: 'DIS', price: 112.85, delta: 0.77 },
 ]
 
-// How many times the base list repeats to form ONE "copy" for the loop.
-// The -50% scroll trick only looks seamless if a single copy is always
-// wider than the viewport — with just 6 short items, that broke on wide
-// screens (visible empty gap before it looped back). Repeating the base
-// list first, then doubling that, guarantees each half comfortably
-// exceeds any realistic screen width. Set so REPEAT_COUNT * items.length
-// stays ~36 — matches the 180s duration set on TickerTape (see
-// global.css) — tuned for that width. If REPEAT_COUNT changes, the
-// duration needs to change proportionally too, to keep px/sec constant.
-const REPEAT_COUNT = 3
-
 function HomeTicker() {
   return (
     <TickerTape
-      items={TICKER_ITEMS}
+      items={TAPE_ITEMS}
       getKey={(item) => item.ticker}
-      repeatCount={REPEAT_COUNT}
       renderItem={(item) => (
         <>
           <span className="text-slate-300">{item.ticker}</span>
           <span className="text-slate-500">{item.price.toFixed(2)}</span>
-          <span className={item.delta >= 0 ? 'text-crypto-green' : 'text-crypto-red'}>
-            {item.delta >= 0 ? '▲' : '▼'} {Math.abs(item.delta).toFixed(2)}%
-          </span>
+          <DeltaValue value={item.delta} variant="arrow" />
         </>
       )}
     />
   )
 }
 
-// Minimal dependency-free sparkline — just a normalized SVG polyline.
-function Sparkline({ values, positive }) {
-  if (!values || values.length < 2) {
-    return <div className="h-10 w-24" />
-  }
-
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const range = max - min || 1
-
-  const points = values
-    .map((value, index) => {
-      const x = (index / (values.length - 1)) * 100
-      const y = 100 - ((value - min) / range) * 100
-      return `${x},${y}`
-    })
-    .join(' ')
-
-  return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-10 w-24">
-      <polyline
-        points={points}
-        fill="none"
-        stroke={positive ? '#10b981' : '#ef4444'}
-        strokeWidth="3"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  )
-}
-
-// Purely presentational now — MarketMovers fetches once and hands each
-// list its half of the response, instead of each list fetching
-// independently (which was doing the same expensive DB scan twice).
 function MoverList({ title, stocks }) {
   return (
     <div>
       <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-400">{title}</h3>
-
       <div className="mt-2 divide-y divide-bg-dark">
-        {stocks.map((stock) => {
-          const positive = stock.pctChange >= 0
-
-          return (
-            <div key={stock.ticker} className="flex items-center gap-4 py-3">
-              <div className="w-32 shrink-0">
-                <p className="font-mono font-semibold text-slate-50">{stock.ticker}</p>
-                <p className="truncate text-sm text-slate-400">{stock.name}</p>
-              </div>
-
-              <div className="w-20 shrink-0">
-                <Sparkline values={stock.sparkline} positive={positive} />
-              </div>
-
-              <div className="w-24 shrink-0 text-right">
-                <p className="font-mono text-slate-50">{formatPrice(stock.price)}</p>
-                <p className={`font-mono text-sm ${positive ? 'text-crypto-green' : 'text-crypto-red'}`}>
-                  {positive ? '+' : ''}
-                  {stock.pctChange.toFixed(2)}%
-                </p>
-              </div>
+        {stocks.map((stock) => (
+          <div key={stock.ticker} className="flex items-center gap-4 py-3">
+            <div className="w-32 shrink-0">
+              <p className="font-mono font-semibold text-slate-50">{stock.ticker}</p>
+              <p className="truncate text-sm text-slate-400">{stock.name}</p>
             </div>
-          )
-        })}
+            <div className="w-20 shrink-0">
+              <Sparkline values={stock.sparkline} delta={stock.pctChange} />
+            </div>
+            <div className="w-24 shrink-0 text-right">
+              <p className="font-mono text-slate-50">{formatPrice(stock.price)}</p>
+              <DeltaValue value={stock.pctChange} className="block font-mono text-sm" />
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )
 }
 
 function SimulatorStatsPanel() {
-  const [stats, setStats] = useState(null)
+  const { data: stats } = useAsyncData('simulator-stats', getSimulatorStats)
 
-  useEffect(() => {
-    let isMounted = true
-
-    getSimulatorStats()
-      .then((data) => {
-        if (isMounted) {
-          setStats(data)
-        }
-      })
-      .catch(() => {
-        // Non-critical decorative panel — fail silently rather than
-        // showing an error box for a stat nobody's relying on.
-      })
-
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  if (!stats) {
-    return null
-  }
+  if (!stats) return null
 
   return (
     <div className="shrink-0 rounded-lg border border-bg-dark bg-bg-dark/50 px-4 py-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Global Simulation Statistics</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Global Simulation Statistics
+      </p>
       <div className="mt-2 flex gap-6">
         <div>
-          <p className="font-mono text-lg text-crypto-green">{stats.totalTrades.toLocaleString()}</p>
+          <p className="font-mono text-lg text-crypto-green">{formatCount(stats.totalTrades)}</p>
           <p className="text-xs text-slate-500">Trades Executed</p>
         </div>
         <div>
-          <p className="font-mono text-lg text-crypto-green">{stats.totalDaysSimulated.toLocaleString()}</p>
+          <p className="font-mono text-lg text-crypto-green">
+            {formatCount(stats.totalDaysSimulated)}
+          </p>
           <p className="text-xs text-slate-500">Total Days Simulated</p>
         </div>
       </div>
@@ -164,40 +94,36 @@ function SimulatorStatsPanel() {
 
 function MarketMovers() {
   const { user } = useAuth()
-  const {
-    data: movers,
-    error,
-    loading,
-  } = useAsyncData(user?.simDate ?? 'latest', () => getMarketMovers(user?.simDate, 5))
+
+  const { data: movers, error, loading } = useAsyncData(user?.simDate ?? 'latest', () =>
+    getMarketMovers(user?.simDate)
+  )
 
   return (
-    <div className="mt-10 rounded-xl border border-bg-card bg-bg-card p-6 shadow-[0_20px_40px_rgba(15,23,42,0.35)]">
+    <Card radius="xl" padding="lg" elevated className="mt-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-bold text-slate-50">Market Movers</h2>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-1 text-sm text-slate-400">
             {user?.simDate
-              ? "Showcasing the top winners and losers over the past 30 trading days, The list updates with each new simulated day."
-              : 'Over the most recent 30 trading days in the dataset. Log in to see this centered on your own simulated date.'}
+              ? `Showcasing the top winners and losers over the past ${MARKET_MOVERS_WINDOW_DAYS} trading days. The list updates with each new simulated day.`
+              : `Over the most recent ${MARKET_MOVERS_WINDOW_DAYS} trading days in the dataset. Log in to see this centered on your own simulated date.`}
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Note: The backend and database are hosted on free-tier services. Please be patient if the first request takes longer than expected.
+            Note: The backend and database are hosted on free-tier services. Please be patient if the first request
+            takes longer than expected.
           </p>
         </div>
-
         <SimulatorStatsPanel />
       </div>
-
-      {loading && <p className="mt-4 text-sm text-slate-400">Loading...</p>}
-      {!loading && error && <p className="mt-4 text-sm text-crypto-red">{error}</p>}
-
-      {!loading && !error && movers && (
+      <AsyncStatus loading={loading} error={error} className="mt-4 text-sm" />
+      {movers && !loading && !error && (
         <div className="mt-6 grid grid-cols-1 gap-8 lg:grid-cols-2">
           <MoverList title="Top Gainers" stocks={movers.gainers} />
           <MoverList title="Top Losers" stocks={movers.losers} />
         </div>
       )}
-    </div>
+    </Card>
   )
 }
 
@@ -205,21 +131,23 @@ export default function Home() {
   return (
     <>
       <HomeTicker />
-
-      <main className="mx-auto max-w-[1200px] px-8 py-16">
+      <PageContainer spacing="hero">
         <h1 className="text-4xl font-bold tracking-tight text-slate-50 sm:text-5xl">
           Welcome to StockScope
         </h1>
         <p className="mt-4 max-w-2xl text-lg text-slate-400">
-            StockSimulator is a full-stack stock market simulator built to answer one question: "What if I had invested differently?". Using real historical market data from 2015 to 2025, you can start with $100,000 in virtual trading capital and test your investing decisions against what actually happened.
+          StockScope is a full-stack stock market simulator built to answer one question: what if I
+          had invested differently? Using real historical market data from {SIM_MIN_DATE.slice(0, 4)} to {SIM_MAX_DATE.slice(0, 4)}, you can
+          start with {formatWholePrice(STARTING_CASH)} in virtual trading capital and test your investing
+          decisions against what actually happened.
         </p>
         <p className="mt-3 max-w-2xl text-slate-400">
-          Explore different investing strategies without any real risk. Try to time a specific
-          crash or rally, or just see how a buy-and-hold strategy would've actually played out over the last decade!
+          Explore different investing strategies without any real risk. Try to time a specific crash
+          or rally, or just see how a buy-and-hold strategy would have actually played out over the
+          last decade.
         </p>
-
         <MarketMovers />
-      </main>
+      </PageContainer>
     </>
   )
 }
