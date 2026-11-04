@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NETWORK_ERROR_STATUS, request, toApiDate } from './httpClient'
+import { isServerWaking, NETWORK_ERROR_STATUS, request, toApiDate } from './httpClient'
 
 const jsonResponse = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 describe('request', () => {
@@ -52,7 +53,7 @@ describe('request', () => {
   it('turns an unreachable server into a readable error with status 0', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
 
-    await expect(request('/x')).rejects.toMatchObject({
+    await expect(request('/x', { method: 'POST', body: {} })).rejects.toMatchObject({
       status: NETWORK_ERROR_STATUS,
       message: expect.stringMatching(/can't reach/i),
     })
@@ -63,6 +64,66 @@ describe('request', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(timeout))
 
     await expect(request('/x')).rejects.toThrow(/took too long/i)
+  })
+
+  it('retries a read through a network failure and proxy error while the server wakes', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(new Response('', { status: 502 }))
+      .mockResolvedValue(jsonResponse({ ok: true }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const pending = request('/x')
+    await vi.advanceTimersByTimeAsync(6000)
+
+    await expect(pending).resolves.toEqual({ ok: true })
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives up on retries at the deadline with a readable error', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+
+    const assertion = expect(request('/x')).rejects.toThrow(/can't reach/i)
+    await vi.advanceTimersByTimeAsync(121_000)
+    await assertion
+  })
+
+  it('retries a write only when the API says the database is unavailable', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: 'waking' }, 503))
+      .mockResolvedValueOnce(jsonResponse({ error: 'bad gateway' }, 502))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const assertion = expect(request('/x', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 502 })
+    await vi.advanceTimersByTimeAsync(3000)
+    await assertion
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports waking after a few seconds, unless the request is in the background', async () => {
+    vi.useFakeTimers()
+    let respond
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => (respond = resolve))))
+
+    const pending = request('/x')
+    expect(isServerWaking()).toBe(false)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(isServerWaking()).toBe(true)
+
+    respond(jsonResponse({ ok: true }))
+    await pending
+    expect(isServerWaking()).toBe(false)
+
+    const background = request('/x', { background: true })
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(isServerWaking()).toBe(false)
+    respond(jsonResponse({ ok: true }))
+    await background
   })
 
   it('handles a non-JSON success body without a raw SyntaxError', async () => {

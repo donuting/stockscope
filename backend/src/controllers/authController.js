@@ -10,9 +10,9 @@ import { conflictOnUniqueViolation, createHttpError } from '../utils/httpErrors.
 
 const SALT_ROUNDS = 10;
 
-// Compared against when a username doesn't exist, so a miss costs the same bcrypt
-// work as a wrong password and response time doesn't reveal which usernames exist.
-const DUMMY_PASSWORD_HASH = bcrypt.hashSync('stockscope-timing-equaliser', SALT_ROUNDS);
+// Compared against when a username doesn't exist, so a miss costs the same bcrypt work as a wrong
+// password and response time doesn't reveal which usernames exist. A literal, to keep startup fast.
+const DUMMY_PASSWORD_HASH = '$2b$10$vVOw37B63v7MGCZZvgEY7es3ydQmQUtwdjgtyu2PHvG53YUFO0bX2';
 
 const sessionFor = (user) => ({ token: signToken(user), user: toPublicUser(user) });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import ErrorBoundary from './layout/ErrorBoundary'
@@ -8,6 +8,9 @@ import { AuthProvider } from '../context/AuthContext'
 import { useAuth } from '../hooks/useAuth'
 import Login from '../pages/Login'
 import SimClock from './layout/SimClock'
+import WakingBanner from './layout/WakingBanner'
+import { request } from '../services/httpClient'
+import { getMarketMovers, getStocks } from '../services/stockApi'
 
 vi.mock('../services/authApi', () => ({
   getCurrentUserRequest: vi.fn(),
@@ -144,23 +147,6 @@ describe('Login page', () => {
     expect(navigate).not.toHaveBeenCalled()
   })
 
-  it('explains the wait when the server is slow to wake', async () => {
-    let finishLogin
-    authApi.loginRequest.mockReturnValue(new Promise((resolve) => (finishLogin = resolve)))
-    const user = userEvent.setup()
-    renderLogin()
-
-    await user.type(screen.getByLabelText('Username'), 'trader')
-    await user.type(screen.getByLabelText('Password'), 'right-password')
-    await user.click(screen.getByRole('button', { name: /log in/i }))
-
-    expect(screen.queryByText(/it sleeps when idle/i)).not.toBeInTheDocument()
-    expect(await screen.findByText(/it sleeps when idle/i, {}, { timeout: 4000 })).toBeInTheDocument()
-
-    await act(async () => finishLogin({ token: 't', user: { username: 'trader' } }))
-    expect(screen.queryByText(/it sleeps when idle/i)).not.toBeInTheDocument()
-  })
-
   it('goes to the portfolio after a successful login', async () => {
     authApi.loginRequest.mockResolvedValue({ token: 't', user: { username: 'trader' } })
     const user = userEvent.setup()
@@ -189,5 +175,33 @@ describe('SimClock', () => {
     await user.click(screen.getByRole('button', { name: '+1 Day' }))
 
     expect(await screen.findByRole('status')).toHaveTextContent(/can't reach/i)
+  })
+})
+
+describe('cold starts', () => {
+  it('shows the waking banner only while a slow request is running', async () => {
+    let respond
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise((resolve) => (respond = resolve)))
+    render(<WakingBanner />)
+
+    const pending = request('/x')
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(await screen.findByRole('status', {}, { timeout: 4000 })).toHaveTextContent(/it sleeps when idle/i)
+
+    respond(new Response('{}'))
+    await pending
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
+  })
+
+  it('serves guests real snapshot data without calling the API', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+
+    const [stocks, movers] = await Promise.all([getStocks(), getMarketMovers()])
+
+    expect(stocks.length).toBeGreaterThan(400)
+    expect(stocks.every((stock) => stock.ticker && stock.name)).toBe(true)
+    expect(movers.gainers.length).toBeGreaterThan(0)
+    expect(movers.losers[0].sparkline.length).toBeGreaterThan(1)
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })

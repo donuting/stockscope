@@ -74,6 +74,20 @@ describe('errors', () => {
     expect(response.body).toEqual({ error: 'Internal server error' });
   });
 
+  it('reports a sleeping database as a quiet, retryable 503', async () => {
+    prisma.user.groupBy.mockRejectedValue(Object.assign(new Error('Failed to connect to db.internal'), { code: 'ESOCKET' }));
+    prisma.transaction.count.mockResolvedValue(0);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    logged.mockClear();
+
+    const response = await request(app).get('/api/simulator/stats');
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toMatch(/waking up/i);
+    expect(JSON.stringify(response.body)).not.toContain('db.internal');
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   it('does not 500 on a repeated query param', async () => {
     prisma.stock.findUnique.mockResolvedValue({ ticker: 'AAPL' });
     prisma.priceHistory.findMany.mockResolvedValue([]);
