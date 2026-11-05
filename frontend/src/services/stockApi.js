@@ -4,28 +4,22 @@
  * from the token, so no call can ask about someone else's.
  */
 import { request, toApiDate } from './httpClient'
-import { MOCK_STOCKS } from './mockStocks'
 import { MARKET_MOVERS_COUNT } from '../utils/constants'
 
 const asOfParams = (asOf) => ({ asOf: asOf ? toApiDate(asOf) : undefined })
 const tickerPath = (ticker) => encodeURIComponent(ticker)
 
-/** In local development, a missing API or empty database falls back to mock data. Never in production. */
-export async function getStocks(asOf) {
-  const stocks = request('/stocks', { params: asOfParams(asOf) })
-  if (!import.meta.env.DEV) return stocks
+// Real prices saved by scripts/buildGuestSnapshot.js. Guests see the dataset's latest date,
+// which never changes, so they get it instantly without waking the backend.
+const loadGuestSnapshot = async () => (await import('../data/guestSnapshot.json')).default
 
-  return stocks.then(
-    (result) => (result.length > 0 ? result : MOCK_STOCKS),
-    (error) => {
-      console.warn('getStocks() falling back to mock data:', error)
-      return MOCK_STOCKS
-    }
-  )
-}
+export const getStocks = async (asOf) =>
+  asOf ? request('/stocks', { params: asOfParams(asOf) }) : (await loadGuestSnapshot()).stocks
 
-export const getMarketMovers = (asOf, limit = MARKET_MOVERS_COUNT) =>
-  request('/stocks/market-movers', { params: { limit, ...asOfParams(asOf) } })
+export const getMarketMovers = async (asOf) =>
+  asOf
+    ? request('/stocks/market-movers', { params: { limit: MARKET_MOVERS_COUNT, ...asOfParams(asOf) } })
+    : (await loadGuestSnapshot()).movers
 
 export const getStockAnalysis = (ticker, asOf) =>
   request(`/stocks/${tickerPath(ticker)}/analysis`, { params: asOfParams(asOf) })
@@ -33,7 +27,10 @@ export const getStockAnalysis = (ticker, asOf) =>
 export const getStockHistory = (ticker, range, asOf) =>
   request(`/stocks/${tickerPath(ticker)}/history`, { params: { range, ...asOfParams(asOf) } })
 
-export const getSimulatorStats = () => request('/simulator/stats')
+export const getSimulatorStats = () => request('/simulator/stats', { background: true })
+
+/** Starts waking Render and the database as soon as someone arrives, so their first action is faster. */
+export const wakeServer = () => getSimulatorStats().catch(() => {})
 
 export const getPortfolio = (token) => request('/portfolio', { token })
 

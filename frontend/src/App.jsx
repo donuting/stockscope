@@ -1,8 +1,11 @@
+import { useEffect } from 'react'
 import { useHashRoute } from './hooks/useHashRoute'
 import { AuthProvider } from './context/AuthContext'
 import { DEFAULT_ROUTE_ID } from './routes'
 import Navbar from './components/layout/Navbar'
 import Footer from './components/layout/Footer'
+import WakingBanner from './components/layout/WakingBanner'
+import { wakeServer } from './services/stockApi'
 import ErrorBoundary from './components/layout/ErrorBoundary'
 import Home from './pages/Home'
 import TopStocks from './pages/TopStocks'
@@ -22,11 +25,17 @@ const PAGE_COMPONENTS = {
 
 function AppShell() {
   const [currentPage, navigate] = useHashRoute()
+
+  useEffect(() => {
+    wakeServer()
+  }, [])
+
   const CurrentPage = PAGE_COMPONENTS[currentPage] ?? PAGE_COMPONENTS[DEFAULT_ROUTE_ID]
 
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar currentPage={currentPage} navigate={navigate} />
+      <WakingBanner />
       <div className="flex-1">
         {/* Keyed by page, so navigating away clears a crash. */}
         <ErrorBoundary key={currentPage}>

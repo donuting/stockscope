@@ -102,6 +102,8 @@ On the API host, set (see `backend/.env.example`):
 - `TRUST_PROXY` to the number of proxies in front of the app. Without it, every request appears to come from the host's proxy, so all visitors share a single rate-limit bucket.
 - `NODE_ENV=production`, and a `JWT_SECRET` of at least 32 characters.
 
-The `Keep Backend Alive` workflow needs only the `API_BASE_URL` repository secret, including the `/api` suffix.
+### Cold starts
+
+Render and the database both sleep when idle, and a cold request can take about two minutes to wake them. Guests never wait for prices: Home and Trending Stocks read a saved snapshot of the dataset's latest date from `frontend/src/data/guestSnapshot.json`. After extending the dataset, refresh it with `npm run snapshot -- <API base URL>` in `frontend/`. Other requests retry while the backend wakes and show a notice if they take more than a few seconds.
 
 Enjoy your own simulated journey!
