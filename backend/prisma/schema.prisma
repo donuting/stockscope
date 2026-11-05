@@ -1,9 +1,11 @@
 datasource db {
-  provider = "sqlserver"
+  provider   = "postgresql"
+  extensions = [citext]
 }
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
 }
 
 // The ticker roster: identity and classification only. Prices live in PriceHistory.
@@ -37,8 +39,9 @@ model PriceHistory {
 
 model User {
   id           Int           @id @default(autoincrement())
-  username     String        @unique
-  email        String        @unique
+  // citext compares case-insensitively, so "Bob" and "bob" are one account.
+  username     String        @unique @db.Citext
+  email        String        @unique @db.Citext
   passwordHash String
   cashBalance  Float         @default(100000)
   // The user's position in the simulated timeline, independent of the real calendar.

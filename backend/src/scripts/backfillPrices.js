@@ -65,7 +65,7 @@ async function backfillTicker({ ticker, name, sector }) {
 
   await prisma.$transaction(async (client) => {
     await client.stock.upsert({ where: { ticker }, update: { name, sector }, create: { ticker, name, sector } });
-    // Prisma doesn't support skipDuplicates on SQL Server, so replace the ticker's rows.
+    // Replacing the ticker's rows keeps a re-run idempotent, even after a partial write.
     await client.priceHistory.deleteMany({ where: { ticker } });
     await client.priceHistory.createMany({ data: rows });
   });
