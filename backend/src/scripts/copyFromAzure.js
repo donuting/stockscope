@@ -8,7 +8,11 @@
  * refuses to run against a database that has any users, so it can't double-copy.
  */
 import sql from 'mssql';
-import { prisma } from '../utils/database.js';
+import { Prisma } from '@prisma/client';
+
+// The shared config insists on a JWT secret, which copying data never uses.
+process.env.JWT_SECRET ||= 'not-used-by-copy-from-azure-but-required-by-config';
+const { prisma } = await import('../utils/database.js');
 
 const BATCH_SIZE = 5000;
 // Parents before children, so foreign keys are satisfied as rows arrive.
@@ -42,13 +46,15 @@ function parseSqlServerUrl(url) {
 }
 
 async function copyTable(source, { name, model, convert = (row) => row }) {
+  // Only the columns the new schema has. Azure can still hold dropped ones, such as Stock's old price snapshot.
+  const columns = Object.values(Prisma[`${name}ScalarFieldEnum`]).map((column) => `[${column}]`).join(', ');
   let copied = 0;
   for (;;) {
     const { recordset } = await source
       .request()
       .input('offset', sql.Int, copied)
       .input('limit', sql.Int, BATCH_SIZE)
-      .query(`SELECT * FROM [dbo].[${name}] ORDER BY [id] OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
+      .query(`SELECT ${columns} FROM [dbo].[${name}] ORDER BY [id] OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
     if (recordset.length === 0) return copied;
 
     await model.createMany({ data: recordset.map(convert) });
