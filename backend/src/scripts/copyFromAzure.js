@@ -49,16 +49,19 @@ async function copyTable(source, { name, model, convert = (row) => row }) {
   // Only the columns the new schema has. Azure can still hold dropped ones, such as Stock's old price snapshot.
   const columns = Object.values(Prisma[`${name}ScalarFieldEnum`]).map((column) => `[${column}]`).join(', ');
   let copied = 0;
+  let lastId = 0;
   for (;;) {
+    // Resumes after the last id rather than using OFFSET, which re-scans every earlier row per batch.
     const { recordset } = await source
       .request()
-      .input('offset', sql.Int, copied)
+      .input('lastId', sql.Int, lastId)
       .input('limit', sql.Int, BATCH_SIZE)
-      .query(`SELECT ${columns} FROM [dbo].[${name}] ORDER BY [id] OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY`);
+      .query(`SELECT TOP (@limit) ${columns} FROM [dbo].[${name}] WHERE [id] > @lastId ORDER BY [id]`);
     if (recordset.length === 0) return copied;
 
     await model.createMany({ data: recordset.map(convert) });
     copied += recordset.length;
+    lastId = recordset.at(-1).id;
     process.stdout.write(`\r${name}: ${copied} rows`);
   }
 }
