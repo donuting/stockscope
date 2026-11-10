@@ -7,16 +7,16 @@ import { config } from '../config/env.js';
 
 const DATABASE_UNAVAILABLE = { status: 503, message: 'The database is waking up. Please try again in a moment.' };
 
-// The E* codes come straight from the SQL Server driver. A sleeping database is routine, not a bug.
+// Unreachable, timed out, starting up, or out of connections: Prisma's codes, the socket
+// codes the pg driver passes through, and Postgres's own. A sleeping database is routine.
+const UNAVAILABLE_CODES = ['P1001', 'P1002', 'P1008', 'P1017', 'P2024', 'P2028', 'P2037'];
+const UNAVAILABLE_DRIVER_CODES = ['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', '57P01', '57P03', '53300'];
+
 const DATABASE_ERRORS = {
   P2002: { status: 409, message: 'That value is already taken' },
   P2025: { status: 404, message: 'Record not found' },
   P2034: { status: 409, message: 'Another request changed this data at the same time. Please try again.' },
-  ...Object.fromEntries(
-    ['P1001', 'P1002', 'P1008', 'P2024', 'P2028', 'ESOCKET', 'ETIMEOUT', 'ELOGIN', 'ENOTOPEN', 'ECONNCLOSED'].map(
-      (code) => [code, DATABASE_UNAVAILABLE]
-    )
-  ),
+  ...Object.fromEntries([...UNAVAILABLE_CODES, ...UNAVAILABLE_DRIVER_CODES].map((code) => [code, DATABASE_UNAVAILABLE])),
 };
 
 const isHttpErrorStatus = (status) => Number.isInteger(status) && status >= 400 && status < 600;

@@ -20,3 +20,4 @@ env.bak/
 # Operating System Files
 .DS_Store
 Thumbs.db
+.neon

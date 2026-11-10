@@ -75,7 +75,7 @@ describe('errors', () => {
   });
 
   it('reports a sleeping database as a quiet, retryable 503', async () => {
-    prisma.user.groupBy.mockRejectedValue(Object.assign(new Error('Failed to connect to db.internal'), { code: 'ESOCKET' }));
+    prisma.user.groupBy.mockRejectedValue(Object.assign(new Error('Failed to connect to db.internal'), { code: 'ECONNREFUSED' }));
     prisma.transaction.count.mockResolvedValue(0);
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     logged.mockClear();

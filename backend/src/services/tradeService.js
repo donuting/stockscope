@@ -2,10 +2,10 @@
  * Trade execution. Each trade is one database transaction, so it can't half-apply.
  *
  * Both sides check and write with a single guarded UPDATE (`updateMany` with the
- * condition in its WHERE), never a read followed by a write. Azure SQL's snapshot
- * reads let two concurrent orders see the same balance without blocking, so
- * read-then-write could pay out twice for one set of shares. An UPDATE locks the
- * latest row, so the second order waits, then re-checks the condition.
+ * condition in its WHERE), never a read followed by a write. Reads don't block each
+ * other, so two concurrent orders could see the same balance, and read-then-write
+ * paid out twice for one set of shares. An UPDATE locks the latest row, so the
+ * second order waits, then re-checks the condition against the committed value.
  *
  * Both sides also touch the user row first. That lock serializes the rest of the
  * transaction per account, and the shared order (user, then holding) prevents deadlocks.

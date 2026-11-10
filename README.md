@@ -2,7 +2,7 @@
 
 A full-stack stock market simulator built around one idea: replaying actual market history with S&P 500 stocks. Pick a date in history with $100,000 in simulated cash, and trade forward through **real** daily closing prices — no looking ahead or hindsight.
 
-Built with React, Vite, and Tailwind CSS on the frontend, and Node.js/Express with Prisma ORM over SQL Server on the backend.
+Built with React, Vite, and Tailwind CSS on the frontend, and Node.js/Express with Prisma ORM over Postgres on the backend.
 
 ## How it works
 
@@ -52,7 +52,7 @@ Registration and login use bcrypt-hashed passwords and a JWT session token (7-da
 |---|---|
 | Frontend | React + Vite + Tailwind CSS |
 | Backend API | Node.js / Express |
-| Database | SQL Server (Azure SQL) + Prisma ORM |
+| Database | Postgres (Neon) + Prisma ORM |
 | Historical data | Yahoo Finance, ingested via a resumable backfill script |
 
 The frontend and backend are separate deployable projects communicating over a REST API — there's no server-side rendering or shared build step between them.
@@ -90,11 +90,21 @@ npm run dev
 
 **Schema changes**
 
-The schema is applied with `npx prisma db push`. One-off SQL for changes that drop data lives in `backend/prisma/sql/`, with instructions at the top of each file.
+The schema is applied with `npx prisma db push`. It uses the `citext` extension so usernames and emails are case-insensitive; `db push` enables it.
+
+**Moving from Azure SQL**
+
+With `DATABASE_URL` pointing at the new, empty Postgres database:
+```bash
+cd backend
+npx prisma db push
+AZURE_DATABASE_URL="sqlserver://..." npm run copy-from-azure
+```
+It copies every table with its ids, so existing logins keep working, checks each row count against Azure, and refuses to run if the target already has users.
 
 ## Deployment
 
-Currently deployed with the frontend on Netlify, the API on Render, and the database on Azure SQL. `VITE_API_BASE_URL` is baked into the frontend at build time, so changing it requires a fresh Netlify deploy, not just an updated environment variable.
+Currently deployed with the frontend on Netlify, the API on Render, and the database on Neon. `VITE_API_BASE_URL` is baked into the frontend at build time, so changing it requires a fresh Netlify deploy, not just an updated environment variable.
 
 On the API host, set (see `backend/.env.example`):
 
