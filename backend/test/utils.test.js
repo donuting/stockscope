@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseCsv } from '../src/utils/csv.js';
-import { addDaysUTC, parseAsOf, toDateOnlyString } from '../src/utils/dates.js';
+import { addDaysUTC, parseDateOnly, toDateOnlyString } from '../src/utils/dates.js';
 import { isValidTicker, normalizeTicker, toWholeNumber } from '../src/utils/stocks.js';
 import { createCache } from '../src/utils/cacheUtils.js';
-import { toPublicUser } from '../src/utils/serializeUser.js';
-import { DATA_START_DATE, SIMULATOR_END_DATE } from '../src/data/simulatorConfig.js';
+import { toPublicTransaction, toPublicUser } from '../src/utils/serializers.js';
+import { roundToCents } from '../src/utils/money.js';
 
 describe('parseCsv', () => {
   it('keeps quoted commas and newlines inside one field', () => {
@@ -29,16 +29,12 @@ describe('dates', () => {
     expect(toDateOnlyString(addDaysUTC(new Date('2020-03-07'), 7))).toBe('2020-03-14');
   });
 
-  it('falls back to the dataset end for missing, invalid, or repeated asOf', () => {
-    expect(parseAsOf(undefined)).toBe(SIMULATOR_END_DATE);
-    expect(parseAsOf('not-a-date')).toBe(SIMULATOR_END_DATE);
-    expect(parseAsOf(['2020-01-01', '2021-01-01'])).toBe(SIMULATOR_END_DATE);
-    expect(toDateOnlyString(parseAsOf('2020-01-02'))).toBe('2020-01-02');
-  });
-
-  it('clamps asOf to the dataset, keeping client input inside the dataset', () => {
-    expect(parseAsOf('2999-01-01')).toBe(SIMULATOR_END_DATE);
-    expect(parseAsOf('0001-01-01')).toBe(DATA_START_DATE);
+  it('parses only real YYYY-MM-DD dates', () => {
+    expect(toDateOnlyString(parseDateOnly('2020-01-02'))).toBe('2020-01-02');
+    expect(parseDateOnly('2020-02-31')).toBeNull();
+    expect(parseDateOnly('Jan 5 2020')).toBeNull();
+    expect(parseDateOnly(['2020-01-01', '2021-01-01'])).toBeNull();
+    expect(parseDateOnly(undefined)).toBeNull();
   });
 });
 
@@ -85,7 +81,7 @@ describe('createCache', () => {
   });
 });
 
-describe('toPublicUser', () => {
+describe('serializers', () => {
   it('never includes the password hash or unknown columns', () => {
     const user = toPublicUser({
       id: 1,
@@ -100,5 +96,18 @@ describe('toPublicUser', () => {
     expect(user).not.toHaveProperty('passwordHash');
     expect(user).not.toHaveProperty('someFutureColumn');
     expect(Object.keys(user).sort()).toEqual(['cashBalance', 'email', 'id', 'simDate', 'username']);
+  });
+
+  it('sends decimal columns as numbers, keeping a missing P&L null', () => {
+    expect(toPublicUser({ cashBalance: '99999.50' }).cashBalance).toBe(99999.5);
+    expect(toPublicTransaction({ total: '300.10', realizedPnl: null })).toMatchObject({ total: 300.1, realizedPnl: null });
+    expect(toPublicTransaction({ total: '300.10', realizedPnl: '-12.25' }).realizedPnl).toBe(-12.25);
+  });
+});
+
+describe('roundToCents', () => {
+  it('rounds a trade total to whole cents', () => {
+    expect(roundToCents(10.123 * 3)).toBe(30.37);
+    expect(roundToCents(0.1 + 0.2)).toBe(0.3);
   });
 });

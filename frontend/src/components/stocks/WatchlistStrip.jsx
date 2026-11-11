@@ -38,7 +38,7 @@ export default function WatchlistStrip({ watchlist, pendingTicker, onRemove }) {
       {watchlist.length === 0 ? (
         <p className="mt-2 text-sm text-slate-400">
           You can add your own curated list of stocks here — click{' '}
-          <span className="text-crypto-green">★ Watch</span> next to any stock below to add it.
+          <span className="text-crypto-green">★</span> next to any stock below to add it.
         </p>
       ) : (
         <div className="mt-3 -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">

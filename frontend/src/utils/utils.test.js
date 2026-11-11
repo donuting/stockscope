@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDelta, formatDeltaMagnitude, formatPrice, deltaToneClass, pluralize } from './formatters'
+import { formatDate, formatDelta, formatDeltaMagnitude, formatPrice, deltaToneClass, pluralize, toApiDate } from './formatters'
 import { matchesStockQuery } from './stockSearch'
-import { MAX_TRADE_QUANTITY, parseTradeQuantity, validateSellQuantity } from './trade'
+import { parseTradeQuantity, validateSellQuantity } from './trade'
+import * as constants from './constants'
+import * as simulator from '../../../backend/src/config/simulator.js'
+import { MARKET_MOVERS_WINDOW_DAYS } from '../../../backend/src/config/market.js'
+import * as authRules from '../../../backend/src/validators/authValidator.js'
 import { createProjection, hasEnoughPoints, pickEvenlySpacedIndexes, toPolylinePoints } from './chartGeometry'
 import { getNavRoutes, isValidRouteId } from '../routes'
 
@@ -42,6 +46,10 @@ describe('formatters', () => {
     expect(formatDate('2020-01-02T00:00:00.000Z')).toBe('Jan 2, 2020')
   })
 
+  it('narrows dates to the YYYY-MM-DD the API takes', () => {
+    expect(toApiDate('2020-01-02T00:00:00.000Z')).toBe('2020-01-02')
+  })
+
   it('pluralizes', () => {
     expect(pluralize(1, 'share')).toBe('share')
     expect(pluralize(2, 'share')).toBe('shares')
@@ -58,8 +66,8 @@ describe('parseTradeQuantity', () => {
   })
 
   it('caps the order size to match the backend', () => {
-    expect(parseTradeQuantity(String(MAX_TRADE_QUANTITY))).toHaveProperty('quantity')
-    expect(parseTradeQuantity(String(MAX_TRADE_QUANTITY + 1))).toHaveProperty('error')
+    expect(parseTradeQuantity(String(constants.MAX_TRADE_QUANTITY))).toHaveProperty('quantity')
+    expect(parseTradeQuantity(String(constants.MAX_TRADE_QUANTITY + 1))).toHaveProperty('error')
   })
 })
 
@@ -103,5 +111,21 @@ describe('routes', () => {
   it('hides auth-only pages from guests', () => {
     expect(getNavRoutes(false).map((route) => route.id)).not.toContain('portfolio')
     expect(getNavRoutes(true).map((route) => route.id)).toContain('portfolio')
+  })
+})
+
+describe('constants mirrored from the backend', () => {
+  it('match the values the backend enforces', () => {
+    expect(constants.SIM_MIN_DATE).toBe(toApiDate(simulator.SIMULATOR_START_DATE))
+    expect(constants.SIM_MAX_DATE).toBe(toApiDate(simulator.SIMULATOR_END_DATE))
+    expect(constants.STARTING_CASH).toBe(simulator.DEFAULT_CASH_BALANCE)
+    expect(constants.MAX_TRADE_QUANTITY).toBe(simulator.MAX_TRADE_QUANTITY)
+    expect(constants.MARKET_MOVERS_WINDOW_DAYS).toBe(MARKET_MOVERS_WINDOW_DAYS)
+    expect(constants).toMatchObject({
+      USERNAME_MIN_LENGTH: authRules.USERNAME_MIN_LENGTH,
+      USERNAME_MAX_LENGTH: authRules.USERNAME_MAX_LENGTH,
+      PASSWORD_MIN_LENGTH: authRules.PASSWORD_MIN_LENGTH,
+      EMAIL_MAX_LENGTH: authRules.EMAIL_MAX_LENGTH,
+    })
   })
 })

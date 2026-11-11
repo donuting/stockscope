@@ -1,4 +1,4 @@
-/** Tunables for the market-data endpoints. The dataset itself is in data/simulatorConfig.js. */
+/** Tunables for the market-data endpoints. The dataset itself is in config/simulator.js. */
 
 // Trading days in the Market Movers window. The frontend quotes this in its copy
 // via its own MARKET_MOVERS_WINDOW_DAYS constant, so change both together.

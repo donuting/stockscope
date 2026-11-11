@@ -33,7 +33,6 @@ model PriceHistory {
   stock Stock @relation(fields: [ticker], references: [ticker], onDelete: Cascade)
 
   @@unique([ticker, date])
-  @@index([ticker])
   @@index([date])
 }
 
@@ -43,9 +42,12 @@ model User {
   username     String        @unique @db.Citext
   email        String        @unique @db.Citext
   passwordHash String
-  cashBalance  Float         @default(100000)
+  cashBalance  Decimal       @default(100000) @db.Decimal(14, 2)
   // The user's position in the simulated timeline, independent of the real calendar.
   simDate      DateTime      @db.Date
+  // Lifetime totals behind the public stats. A reset keeps them.
+  tradesExecuted Int         @default(0)
+  daysSimulated  Int         @default(0)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   holdings     Holding[]
@@ -65,17 +67,26 @@ model Holding {
   @@unique([userId, ticker])
 }
 
+enum TradeSide {
+  BUY
+  SELL
+}
+
 model Transaction {
   id           Int        @id @default(autoincrement())
   userId       Int
   ticker       String
-  side         String
+  side         TradeSide
   quantity     Int
   price        Float
-  total        Float
-  realizedPnl  Float?
+  total        Decimal    @db.Decimal(14, 2)
+  realizedPnl  Decimal?   @db.Decimal(14, 2)
+  // The simulated day the trade filled on. Null only on trades older than this column.
+  simDate      DateTime?  @db.Date
   createdAt    DateTime   @default(now())
   user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Watchlist {

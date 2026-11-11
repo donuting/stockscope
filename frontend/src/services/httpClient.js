@@ -2,34 +2,42 @@
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
 
-// A cold start wakes Render (about 60s) and then the database (about 50s), one after the other.
+// A cold start can take about a minute for the API host to wake, then the database after it.
 const REQUEST_TIMEOUT_MS = 120_000
 const RETRY_DELAY_MS = 3000
 const WAKE_NOTICE_DELAY_MS = 3000
 
-// The API's "database unavailable" response. Nothing was written, so any method can retry it.
-const DATABASE_UNAVAILABLE_STATUS = 503
-const RETRYABLE_GET_STATUSES = new Set([502, DATABASE_UNAVAILABLE_STATUS, 504])
+// What a waking API host or database answers with. 503 is the API's own "database unavailable".
+const RETRYABLE_STATUSES = new Set([502, 503, 504])
+const UNAUTHORIZED_STATUS = 401
 
-// No response arrived at all. AuthContext doesn't treat this as a bad session, so a dropped
+// No response arrived at all. This says nothing about the session, so a dropped
 // connection never logs anyone out.
 export const NETWORK_ERROR_STATUS = 0
 
 const createRequestError = (message, status, cause) => Object.assign(new Error(message, { cause }), { status })
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+const createListeners = () => {
+  const listeners = new Set()
+  const subscribe = (listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+  return [subscribe, (...args) => listeners.forEach((listener) => listener(...args))]
+}
+
 let slowRequestCount = 0
-const wakeListeners = new Set()
+const [subscribeToServerWaking, notifyServerWaking] = createListeners()
+const [subscribeToRejectedToken, notifyRejectedToken] = createListeners()
+
+export const isServerWaking = () => slowRequestCount > 0
+/** `subscribeToRejectedToken` listeners get the token the API just refused, wherever the 401 surfaced. */
+export { subscribeToServerWaking, subscribeToRejectedToken }
 
 const changeSlowRequestCount = (delta) => {
   slowRequestCount += delta
-  wakeListeners.forEach((listener) => listener())
-}
-
-export const isServerWaking = () => slowRequestCount > 0
-export const subscribeToServerWaking = (listener) => {
-  wakeListeners.add(listener)
-  return () => wakeListeners.delete(listener)
+  notifyServerWaking()
 }
 
 /** Reports the request as slow once it passes the delay. Returns the function that ends tracking. */
@@ -51,21 +59,21 @@ async function parseErrorMessage(response) {
   return body?.details?.join?.(', ') || body?.error || `Request failed (${response.status})`
 }
 
-/** The API keys historical data on calendar dates. */
-export const toApiDate = (value) => new Date(value).toISOString().slice(0, 10)
-
 function buildQueryString(params = {}) {
   const definedParams = Object.entries(params).filter(([, value]) => value != null)
   const query = new URLSearchParams(definedParams).toString()
   return query && `?${query}`
 }
 
+/**
+ * Only reads retry. A write that fails may still have been applied, so repeating it could
+ * place the same order twice; the user sees the error and decides. Offline, nothing retries.
+ */
 const shouldRetry = (method, response, failure) => {
-  if (method !== 'GET') return response?.status === DATABASE_UNAVAILABLE_STATUS
-  return failure ? failure.name !== 'TimeoutError' : RETRYABLE_GET_STATUSES.has(response.status)
+  if (method !== 'GET') return false
+  return failure ? failure.name !== 'TimeoutError' && navigator.onLine : RETRYABLE_STATUSES.has(response.status)
 }
 
-/** Retries while the backend wakes. Writes retry only when the API confirms nothing happened. */
 async function fetchUntilDeadline(url, init) {
   const deadline = Date.now() + REQUEST_TIMEOUT_MS
 
@@ -112,6 +120,7 @@ export async function request(path, { method = 'GET', token, body, params, backg
     stopTracking()
   }
 
+  if (token && response.status === UNAUTHORIZED_STATUS) notifyRejectedToken(token)
   if (!response.ok) throw createRequestError(await parseErrorMessage(response), response.status)
 
   // A proxy in front of the API can answer 2xx with an HTML page.

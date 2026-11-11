@@ -50,7 +50,7 @@ const FEATURES = [
 const ARCHITECTURE = [
   { layer: 'Frontend', stack: 'React + Tailwind CSS' },
   { layer: 'Backend API', stack: 'Node.js / Express' },
-  { layer: 'Database', stack: 'SQL Server + Prisma ORM' },
+  { layer: 'Database', stack: 'Postgres (Neon) + Prisma ORM' },
   { layer: 'Historical Data', stack: 'Yahoo Finance, via a resumable backfill script' },
 ]
 
@@ -60,6 +60,7 @@ const SYSTEM_STATUS = [
   ['DATASET COVERAGE', `S&P 500 constituents · ${DATASET_YEARS}, daily bars`],
   ['STARTING CAPITAL', formatWholePrice(STARTING_CASH)],
   ['EXECUTION MODEL', "Immediate fill at that day's closing price"],
+  ['KNOWN LIMITS', "Today's index members only, so no delisted companies; dividends aren't paid"],
 ]
 
 function AboutTicker() {

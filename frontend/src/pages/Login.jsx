@@ -2,21 +2,24 @@
 import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { useServerWaking } from '../hooks/useServerWaking'
-import { SIM_MAX_DATE, SIM_MIN_DATE } from '../utils/constants'
+import {
+  EMAIL_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  SIM_MAX_DATE,
+  SIM_MIN_DATE,
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
+} from '../utils/constants'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import StatusMessage from '../components/ui/StatusMessage'
 import TextInput from '../components/ui/TextInput'
 
-// These mirror the backend's validators/authValidator.js for quick feedback, and apply
-// only when registering, so accounts that predate a rule can still sign in.
-const MIN_PASSWORD_LENGTH = 8
-const MAX_PASSWORD_LENGTH = 72
-const MIN_USERNAME_LENGTH = 3
-const MAX_USERNAME_LENGTH = 32
+// The length and pattern rules give quick feedback and apply only when registering, so
+// accounts that predate a rule can still sign in. The backend has the final say, including
+// on the password's upper limit, which it counts in bytes.
 const USERNAME_PATTERN = '[A-Za-z0-9_.\\-]+'
-const MAX_EMAIL_LENGTH = 254
 
 export default function Login({ navigate }) {
   const { login, register } = useAuth()
@@ -64,10 +67,10 @@ export default function Login({ navigate }) {
             onChange={(event) => setUsername(event.target.value)}
             required
             {...(isRegistering && {
-              minLength: MIN_USERNAME_LENGTH,
-              maxLength: MAX_USERNAME_LENGTH,
+              minLength: USERNAME_MIN_LENGTH,
+              maxLength: USERNAME_MAX_LENGTH,
               pattern: USERNAME_PATTERN,
-              hint: `${MIN_USERNAME_LENGTH}-${MAX_USERNAME_LENGTH} characters: letters, digits, _ . -`,
+              hint: `${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} characters: letters, digits, _ . -`,
             })}
           />
           {isRegistering && (
@@ -79,7 +82,7 @@ export default function Login({ navigate }) {
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
-              maxLength={MAX_EMAIL_LENGTH}
+              maxLength={EMAIL_MAX_LENGTH}
             />
           )}
           <TextInput
@@ -90,8 +93,7 @@ export default function Login({ navigate }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
-            minLength={isRegistering ? MIN_PASSWORD_LENGTH : undefined}
-            maxLength={isRegistering ? MAX_PASSWORD_LENGTH : undefined}
+            minLength={isRegistering ? PASSWORD_MIN_LENGTH : undefined}
           />
           {isRegistering && (
             <TextInput

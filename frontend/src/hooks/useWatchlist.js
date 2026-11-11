@@ -17,7 +17,7 @@ export function useWatchlist({ token, isAuthenticated, simDate }) {
 
     let cancelled = false
 
-    getWatchlist(token, simDate)
+    getWatchlist(token)
       .then((data) => {
         if (!cancelled) {
           setLoaded({ owner: token, items: Array.isArray(data) ? data : NO_ITEMS })
@@ -30,6 +30,7 @@ export function useWatchlist({ token, isAuthenticated, simDate }) {
     return () => {
       cancelled = true
     }
+    // simDate isn't sent, but the prices that come back depend on it.
   }, [token, isAuthenticated, simDate])
 
   // Tagged by token, so logging out or switching accounts empties the list at once.

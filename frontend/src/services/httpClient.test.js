@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isServerWaking, NETWORK_ERROR_STATUS, request, toApiDate } from './httpClient'
+import { isServerWaking, NETWORK_ERROR_STATUS, request, subscribeToRejectedToken } from './httpClient'
 
 const jsonResponse = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -91,18 +91,34 @@ describe('request', () => {
     await assertion
   })
 
-  it('retries a write only when the API says the database is unavailable', async () => {
-    vi.useFakeTimers()
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse({ error: 'waking' }, 503))
-      .mockResolvedValueOnce(jsonResponse({ error: 'bad gateway' }, 502))
+  it('never repeats a write, which may already have been applied', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ error: 'waking' }, 503))
     vi.stubGlobal('fetch', fetchMock)
 
-    const assertion = expect(request('/x', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 502 })
-    await vi.advanceTimersByTimeAsync(3000)
-    await assertion
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await expect(request('/trade/buy', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 503 })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('fails straight away when the browser is offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(request('/x')).rejects.toThrow(/can't reach/i)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports a token the API refused, but not a failed login', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ error: 'Invalid or expired token' }, 401)))
+    const onRejected = vi.fn()
+    const unsubscribe = subscribeToRejectedToken(onRejected)
+
+    await expect(request('/auth/login', { method: 'POST', body: {} })).rejects.toMatchObject({ status: 401 })
+    expect(onRejected).not.toHaveBeenCalled()
+
+    await expect(request('/portfolio', { token: 'abc' })).rejects.toMatchObject({ status: 401 })
+    expect(onRejected).toHaveBeenCalledWith('abc')
+    unsubscribe()
   })
 
   it('reports waking after a few seconds, unless the request is in the background', async () => {
@@ -131,8 +147,4 @@ describe('request', () => {
 
     await expect(request('/x')).rejects.toThrow(/unexpected response/i)
   })
-})
-
-it('narrows dates to YYYY-MM-DD', () => {
-  expect(toApiDate('2020-01-02T00:00:00.000Z')).toBe('2020-01-02')
 })

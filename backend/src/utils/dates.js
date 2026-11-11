@@ -3,9 +3,9 @@
  * Prisma returns pinned to midnight UTC, so local-time arithmetic (getDate/setDate)
  * shifts them by the server's offset and can land a query on the wrong trading day.
  */
-import { DATA_START_DATE, SIMULATOR_END_DATE } from '../data/simulatorConfig.js';
-
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+// Date-only, because other formats parse in the server's local time zone.
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export const addDaysUTC = (date, days) => new Date(date.getTime() + days * MS_PER_DAY);
 
@@ -15,13 +15,9 @@ export const daysBetweenUTC = (from, to) => Math.round((to - from) / MS_PER_DAY)
 
 export const toDateOnlyString = (date) => date.toISOString().slice(0, 10);
 
-/**
- * Parses the `asOf` query param, falling back to the dataset's end, which is what a
- * guest should see. It's clamped to the dataset so client input can't reach the
- * database as an out-of-range date or fill the cache with keys that mean nothing.
- */
-export function parseAsOf(rawAsOf) {
-  const parsed = typeof rawAsOf === 'string' ? new Date(rawAsOf) : SIMULATOR_END_DATE;
-  if (Number.isNaN(parsed.getTime()) || parsed > SIMULATOR_END_DATE) return SIMULATOR_END_DATE;
-  return parsed < DATA_START_DATE ? DATA_START_DATE : parsed;
+/** Parses a YYYY-MM-DD string. Null for anything else, including dates like Feb 31 that JS rolls over. */
+export function parseDateOnly(value) {
+  if (typeof value !== 'string' || !DATE_ONLY_PATTERN.test(value)) return null;
+  const parsed = new Date(value);
+  return !Number.isNaN(parsed.getTime()) && toDateOnlyString(parsed) === value ? parsed : null;
 }

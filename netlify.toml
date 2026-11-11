@@ -1,16 +1,17 @@
 [build]
-ignore = "[ \"$CONTEXT\" = \"production\" ]"
   base = "frontend"
   command = "npm run build"
   publish = "dist"
+  # Production is deployed by hand: a zero exit here cancels the automatic build for that context.
+  ignore = "[ \"$CONTEXT\" = \"production\" ]"
 
 # The session token lives in localStorage, so the CSP is the backstop against injected scripts.
-# connect-src allows any HTTPS origin because VITE_API_BASE_URL sets the API per build; replace
-# `https:` with that exact origin to tighten it.
+# connect-src names the one API origin a page may call, which must match VITE_API_BASE_URL:
+# change both together, or the browser blocks every API request.
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://stockscope-oweb.onrender.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
