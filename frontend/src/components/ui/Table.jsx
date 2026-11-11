@@ -4,7 +4,11 @@ const ALIGN_CLASSES = {
 }
 
 export function Table({ className = '', children }) {
-  return <table className={`w-full border-collapse ${className}`}>{children}</table>
+  return (
+    <div className={`overflow-x-auto ${className}`}>
+      <table className="w-full border-collapse">{children}</table>
+    </div>
+  )
 }
 
 export function TableHead({ children }) {

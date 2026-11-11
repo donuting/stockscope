@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDate, formatDelta, formatDeltaMagnitude, formatPrice, deltaToneClass, pluralize, toApiDate } from './formatters'
-import { matchesStockQuery } from './stockSearch'
+import { searchStocks } from './stockSearch'
 import { parseTradeQuantity, validateSellQuantity } from './trade'
 import * as constants from './constants'
 import * as simulator from '../../../backend/src/config/simulator.js'
@@ -9,17 +9,28 @@ import * as authRules from '../../../backend/src/validators/authValidator.js'
 import { createProjection, hasEnoughPoints, pickEvenlySpacedIndexes, toPolylinePoints } from './chartGeometry'
 import { getNavRoutes, isValidRouteId } from '../routes'
 
-describe('matchesStockQuery', () => {
-  const stock = { ticker: 'AAPL', name: 'Apple Inc.' }
+describe('searchStocks', () => {
+  const apple = { ticker: 'AAPL', name: 'Apple Inc.' }
+  const tickers = (stocks, query) => searchStocks(stocks, query).map((stock) => stock.ticker)
 
   it('matches ticker or name, ignoring case and whitespace', () => {
-    expect(matchesStockQuery(stock, ' aap ')).toBe(true)
-    expect(matchesStockQuery(stock, 'apple')).toBe(true)
-    expect(matchesStockQuery(stock, 'tesla')).toBe(false)
+    expect(searchStocks([apple], ' aap ')).toEqual([apple])
+    expect(searchStocks([apple], 'apple')).toEqual([apple])
+    expect(searchStocks([apple], 'tesla')).toEqual([])
   })
 
   it('tolerates a missing name', () => {
-    expect(matchesStockQuery({ ticker: 'X', name: null }, 'y')).toBe(false)
+    expect(searchStocks([{ ticker: 'X', name: null }], 'y')).toEqual([])
+  })
+
+  it('ranks an exact ticker above a match inside a company name', () => {
+    const stocks = [{ ticker: 'CPT', name: 'Camden Property Trust' }, { ticker: 'AMD', name: 'Advanced Micro Devices' }]
+    expect(tickers(stocks, 'amd')).toEqual(['AMD', 'CPT'])
+  })
+
+  it('keeps the original order when the query is blank', () => {
+    const stocks = [{ ticker: 'B', name: 'B' }, { ticker: 'A', name: 'A' }]
+    expect(tickers(stocks, '  ')).toEqual(['B', 'A'])
   })
 })
 

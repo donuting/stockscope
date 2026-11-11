@@ -73,7 +73,7 @@ function ResetSimulationPanel({ onReset }) {
             {formatWholePrice(STARTING_CASH)} at the new start date.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <TextInput
             id="newStartDate"
             type="date"

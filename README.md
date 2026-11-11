@@ -92,6 +92,12 @@ npm run dev
 ```
 GitHub Actions runs the same checks, plus the production build, on every pull request (`.github/workflows/ci.yml`). The frontend tests also compare its copies of the simulator's rules with the backend's, so the two can't drift apart unnoticed.
 
+The trade-locking tests need a real Postgres, so they run separately and not in CI. Point them at a disposable database such as a Neon branch; they refuse to run against the one in `DATABASE_URL`:
+```bash
+cd backend
+TEST_DATABASE_URL="<pooled branch connection string>" npm run test:integration
+```
+
 **Schema changes**
 
 The schema is versioned with Prisma Migrate, and the migrations in `backend/prisma/migrations/` are the record of every change. To change it, edit `schema.prisma`, run `npx prisma migrate dev --name <what-changed>` against a development database (a Neon branch works well), and commit the new folder. Apply pending migrations to a deployed database with `npx prisma migrate deploy`, together with the deploy of the code that needs them: the old code can't write to the new schema, nor the new code to the old one. On Neon, run migration commands with the direct connection string (the host without `-pooler`), since Prisma Migrate takes a lock that the pooler doesn't support; the running app keeps using the pooled one.

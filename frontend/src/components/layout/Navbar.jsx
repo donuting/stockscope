@@ -14,7 +14,7 @@ export default function Navbar({ currentPage, navigate }) {
   }
 
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-3 bg-bg-card px-8 py-4 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1)]">
+    <nav className="flex flex-wrap items-center justify-between gap-3 bg-bg-card px-4 py-4 shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1)] sm:px-8">
       <button
         type="button"
         onClick={() => navigate('home')}
@@ -22,7 +22,7 @@ export default function Navbar({ currentPage, navigate }) {
       >
         StockScope
       </button>
-      <div className="flex items-center gap-6">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         {navRoutes.map((route) => {
           const isCurrent = currentPage === route.id
 

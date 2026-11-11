@@ -1,5 +1,18 @@
-/** Case-insensitive match against a stock's ticker or company name. A blank query matches everything. */
-export function matchesStockQuery(stock, rawQuery) {
+/** Lower is a better match, -1 is none: exact ticker, ticker prefix, name prefix, then anywhere. */
+function matchRank(stock, query) {
+  const ticker = stock.ticker.toLowerCase()
+  const name = (stock.name ?? '').toLowerCase()
+  return [ticker === query, ticker.startsWith(query), name.startsWith(query), ticker.includes(query) || name.includes(query)].indexOf(true)
+}
+
+/** Case-insensitive search on ticker or company name, best match first. A blank query returns the list as it was. */
+export function searchStocks(stocks, rawQuery) {
   const query = rawQuery.trim().toLowerCase()
-  return stock.ticker.toLowerCase().includes(query) || (stock.name ?? '').toLowerCase().includes(query)
+  if (!query) return stocks
+
+  return stocks
+    .map((stock) => ({ stock, rank: matchRank(stock, query) }))
+    .filter(({ rank }) => rank !== -1)
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ stock }) => stock)
 }

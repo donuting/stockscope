@@ -6,7 +6,7 @@
 import { useMemo, useState } from 'react'
 import { getStocks } from '../services/stockApi'
 import { formatDate, formatPrice, pluralize } from '../utils/formatters'
-import { matchesStockQuery } from '../utils/stockSearch'
+import { searchStocks } from '../utils/stockSearch'
 import { parseTradeQuantity } from '../utils/trade'
 import { useAuth } from '../hooks/useAuth'
 import { useAsyncData } from '../hooks/useAsyncData'
@@ -74,10 +74,7 @@ export default function TopStocks({ navigate }) {
   const watchlist = useWatchlist({ token, isAuthenticated, simDate })
 
   const visibleStocks = useMemo(
-    () =>
-      (stocks ?? []).filter(
-        (stock) => !watchlist.watchedTickers.has(stock.ticker) && matchesStockQuery(stock, search)
-      ),
+    () => searchStocks((stocks ?? []).filter((stock) => !watchlist.watchedTickers.has(stock.ticker)), search),
     [stocks, search, watchlist.watchedTickers]
   )
 
@@ -109,6 +106,10 @@ export default function TopStocks({ navigate }) {
           watchlist={watchlist.watchlist}
           pendingTicker={watchlist.pendingTicker}
           onRemove={watchlist.remove}
+          getQuantity={getQuantity}
+          onQuantityChange={setQuantity}
+          buyingTicker={buyingTicker}
+          onBuy={handleBuy}
         />
       )}
       <h2 className="text-2xl font-bold text-slate-50">Trending Stocks</h2>
