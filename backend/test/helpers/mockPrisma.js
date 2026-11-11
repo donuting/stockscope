@@ -34,6 +34,7 @@ export function createMockPrisma() {
   }
 
   client.$transaction = vi.fn(async (callback) => callback(client));
+  client.$queryRaw = vi.fn();
   client.$disconnect = vi.fn();
 
   return client;
@@ -47,6 +48,7 @@ export function resetMockPrisma(client) {
     }
   }
 
+  client.$queryRaw.mockReset();
   client.$transaction.mockReset();
   client.$transaction.mockImplementation(async (callback) => callback(client));
 }

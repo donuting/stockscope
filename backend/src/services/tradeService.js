@@ -1,92 +1,81 @@
 /**
- * Trade execution. Each trade is one database transaction, so it can't half-apply.
- *
- * Both sides check and write with a single guarded UPDATE (`updateMany` with the
- * condition in its WHERE), never a read followed by a write. Reads don't block each
- * other, so two concurrent orders could see the same balance, and read-then-write
- * paid out twice for one set of shares. An UPDATE locks the latest row, so the
- * second order waits, then re-checks the condition against the committed value.
- *
- * Both sides also touch the user row first. That lock serializes the rest of the
- * transaction per account, and the shared order (user, then holding) prevents deadlocks.
+ * Trade execution. Each trade is one database transaction that begins by locking the
+ * account's row, so a trade can't half-apply and nothing else can move that account's
+ * cash, shares or simDate while it runs. Two orders sent at once fill one after the other.
  */
 import { prisma } from '../utils/database.js';
-import { badRequest, conflictOnUniqueViolation, notFound } from '../utils/httpErrors.js';
-import { getUserOrThrow } from './userService.js';
-import { toPublicUser } from '../utils/serializeUser.js';
+import { badRequest, conflict, notFound } from '../utils/httpErrors.js';
+import { lockUserOrThrow } from './userService.js';
+import { toPublicUser } from '../utils/serializers.js';
 import { toDateOnlyString } from '../utils/dates.js';
+import { roundToCents } from '../utils/money.js';
 
 export const TRADE_SIDES = { BUY: 'BUY', SELL: 'SELL' };
 
 const holdingKey = (userId, ticker) => ({ userId_ticker: { userId, ticker } });
 
 async function executeBuy(client, { userId, ticker, quantity, tradePrice, tradeTotal }) {
+  // Checked and debited in one statement, so the database compares the exact decimal balance.
   const debit = await client.user.updateMany({
     where: { id: userId, cashBalance: { gte: tradeTotal } },
     data: { cashBalance: { decrement: tradeTotal } },
   });
   if (debit.count === 0) throw badRequest('Insufficient cash balance for this buy order');
 
-  const existing = await client.holding.findUnique({ where: holdingKey(userId, ticker) });
-  const holding = existing
-    ? await client.holding.update({
-        where: holdingKey(userId, ticker),
-        data: {
-          quantity: existing.quantity + quantity,
-          averagePrice: (existing.averagePrice * existing.quantity + tradeTotal) / (existing.quantity + quantity),
-        },
-      })
-    : await client.holding.create({ data: { userId, ticker, quantity, averagePrice: tradePrice } });
+  const where = holdingKey(userId, ticker);
+  const existing = await client.holding.findUnique({ where });
+  if (!existing) {
+    return { holding: await client.holding.create({ data: { userId, ticker, quantity, averagePrice: tradePrice } }) };
+  }
 
-  const user = await getUserOrThrow(client, userId);
-  const transaction = await client.transaction.create({
-    data: { userId, ticker, side: TRADE_SIDES.BUY, quantity, price: tradePrice, total: tradeTotal },
-  });
-
-  return { user, holding, transaction, tradePrice, tradeTotal };
+  const newQuantity = existing.quantity + quantity;
+  const averagePrice = (existing.averagePrice * existing.quantity + tradeTotal) / newQuantity;
+  return { holding: await client.holding.update({ where, data: { quantity: newQuantity, averagePrice } }) };
 }
 
 async function executeSell(client, { userId, ticker, quantity, tradePrice, tradeTotal }) {
-  // Credited before the share check to keep the lock order; a failed check rolls it back.
-  const user = await client.user.update({
-    where: { id: userId },
-    data: { cashBalance: { increment: tradeTotal } },
-  });
-
-  const existing = await client.holding.findUnique({ where: holdingKey(userId, ticker) });
-  const removal = await client.holding.updateMany({
-    where: { userId, ticker, quantity: { gte: quantity } },
-    data: { quantity: { decrement: quantity } },
-  });
-  if (!existing || removal.count === 0) throw badRequest('You do not own enough shares to complete this sell order');
+  const where = holdingKey(userId, ticker);
+  const existing = await client.holding.findUnique({ where });
+  if (!existing || existing.quantity < quantity) {
+    throw badRequest('You do not own enough shares to complete this sell order');
+  }
 
   // A sold-out position loses its row; the ledger keeps the history.
-  await client.holding.deleteMany({ where: { userId, ticker, quantity: 0 } });
-  const holding = await client.holding.findUnique({ where: holdingKey(userId, ticker) });
+  const remaining = existing.quantity - quantity;
+  const holding = remaining ? await client.holding.update({ where, data: { quantity: remaining } }) : null;
+  if (!holding) await client.holding.delete({ where });
 
-  const realizedPnl = (tradePrice - existing.averagePrice) * quantity;
-  const transaction = await client.transaction.create({
-    data: { userId, ticker, side: TRADE_SIDES.SELL, quantity, price: tradePrice, total: tradeTotal, realizedPnl },
-  });
-
-  return { user, holding, transaction, tradePrice, tradeTotal, realizedPnl };
+  await client.user.update({ where: { id: userId }, data: { cashBalance: { increment: tradeTotal } } });
+  return { holding, realizedPnl: roundToCents((tradePrice - existing.averagePrice) * quantity) };
 }
 
 const EXECUTORS = { [TRADE_SIDES.BUY]: executeBuy, [TRADE_SIDES.SELL]: executeSell };
 
-/** Fills at the close on the user's simDate. With no row for that exact date, the trade is rejected. */
-export async function executeTrade(side, { userId, ticker, quantity }) {
-  const result = await prisma
-    .$transaction(async (client) => {
-      const { simDate } = await getUserOrThrow(client, userId);
-      const priceRow = await client.priceHistory.findUnique({ where: { ticker_date: { ticker, date: simDate } } });
-      if (!priceRow) throw notFound(`No price data for ${ticker} on ${toDateOnlyString(simDate)}`);
+/**
+ * Fills at the close on the user's simDate. With no row for that exact date, the trade is
+ * rejected. `expectedSimDate` is the date the client priced the order at: if the account
+ * has moved on since (another tab or device), the order is refused rather than filled at
+ * a price the user never saw.
+ */
+export function executeTrade(side, { userId, ticker, quantity, expectedSimDate }) {
+  return prisma.$transaction(async (client) => {
+    const { simDate } = await lockUserOrThrow(client, userId);
+    if (toDateOnlyString(simDate) !== expectedSimDate) {
+      throw conflict('Your simulated date changed in another tab or device. Prices have been refreshed, so please try again.');
+    }
 
-      const tradePrice = priceRow.close;
-      return EXECUTORS[side](client, { userId, ticker, quantity, tradePrice, tradeTotal: tradePrice * quantity });
-    })
-    .catch(conflictOnUniqueViolation('Another order for this stock is still processing. Please try again.'));
+    const priceRow = await client.priceHistory.findUnique({ where: { ticker_date: { ticker, date: simDate } } });
+    if (!priceRow) throw notFound(`No price data for ${ticker} on ${expectedSimDate}`);
 
-  // The raw row includes passwordHash.
-  return { ...result, user: toPublicUser(result.user) };
+    const tradePrice = priceRow.close;
+    const tradeTotal = roundToCents(tradePrice * quantity);
+    const { holding, realizedPnl } = await EXECUTORS[side](client, { userId, ticker, quantity, tradePrice, tradeTotal });
+
+    await client.transaction.create({
+      data: { userId, ticker, side, quantity, price: tradePrice, total: tradeTotal, realizedPnl, simDate },
+    });
+    const user = await client.user.update({ where: { id: userId }, data: { tradesExecuted: { increment: 1 } } });
+
+    return { user: toPublicUser(user), holding, tradePrice, tradeTotal, realizedPnl };
+  });
 }

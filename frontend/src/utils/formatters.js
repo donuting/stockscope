@@ -19,6 +19,8 @@ export const formatLargeNumber = (value) => largeNumberFormatter.format(value)
 export const formatCount = (value) => countFormatter.format(value)
 export const formatDate = (value) => dateFormatter.format(new Date(value))
 export const formatShortDate = (value) => shortDateFormatter.format(new Date(value))
+/** The YYYY-MM-DD form the API takes dates in. */
+export const toApiDate = (value) => new Date(value).toISOString().slice(0, 10)
 
 export const pluralize = (count, noun) => (count === 1 ? noun : `${noun}s`)
 

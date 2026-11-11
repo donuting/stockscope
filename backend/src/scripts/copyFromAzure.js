@@ -9,6 +9,7 @@
  */
 import sql from 'mssql';
 import { Prisma } from '@prisma/client';
+import { SIMULATOR_START_DATE } from '../config/simulator.js';
 
 // The shared config insists on a JWT secret, which copying data never uses.
 process.env.JWT_SECRET ||= 'not-used-by-copy-from-azure-but-required-by-config';
@@ -46,8 +47,17 @@ function parseSqlServerUrl(url) {
 }
 
 async function copyTable(source, { name, model, convert = (row) => row }) {
-  // Only the columns the new schema has. Azure can still hold dropped ones, such as Stock's old price snapshot.
-  const columns = Object.values(Prisma[`${name}ScalarFieldEnum`]).map((column) => `[${column}]`).join(', ');
+  // Only the columns both schemas have. Azure still holds dropped ones, such as Stock's old price
+  // snapshot, and lacks newer ones, such as User.tradesExecuted, which keep their defaults.
+  const sourceColumns = await source
+    .request()
+    .input('table', sql.NVarChar, name)
+    .query('SELECT COLUMN_NAME AS name FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = @table');
+  const inSource = new Set(sourceColumns.recordset.map((column) => column.name));
+  const columns = Object.values(Prisma[`${name}ScalarFieldEnum`])
+    .filter((column) => inSource.has(column))
+    .map((column) => `[${column}]`)
+    .join(', ');
   let copied = 0;
   let lastId = 0;
   for (;;) {
@@ -83,6 +93,12 @@ async function run() {
         `SELECT setval(pg_get_serial_sequence('"${table.name}"', 'id'), COALESCE(MAX(id), 0) + 1, false) FROM "${table.name}"`
       );
     }
+    // Azure kept no per-account counters, so the public totals start where its formulas left them:
+    // trades from the ledger, days measured from the first selectable date.
+    await prisma.$executeRaw`
+      UPDATE "User" SET
+        "tradesExecuted" = (SELECT COUNT(*) FROM "Transaction" WHERE "Transaction"."userId" = "User"."id"),
+        "daysSimulated" = GREATEST("simDate" - ${SIMULATOR_START_DATE}::date, 0)`;
     console.log('Done. Every table matches the source.');
   } finally {
     await source.close();

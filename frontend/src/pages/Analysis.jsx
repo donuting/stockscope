@@ -35,6 +35,7 @@ function Stat({ label, value }) {
 function TickerSearch({ onSelect }) {
   const [search, setSearch] = useState('')
 
+  // The guest snapshot's names and tickers: the roster is the same on every date.
   const { data: roster } = useAsyncData('ticker-roster', () => getStocks())
 
   const suggestions = useMemo(
@@ -156,24 +157,21 @@ function AnalysisPanel({ analysis, history, selectedRange, onSelectRange }) {
 }
 
 export default function Analysis() {
-  const { user } = useAuth()
+  const { token, user } = useAuth()
   const [selectedTicker, setSelectedTicker] = useState(null)
   const [selectedRange, setSelectedRange] = useState(DEFAULT_TIMEFRAME.range)
 
-  const requestKey = selectedTicker
-    ? `${selectedTicker}|${selectedRange}|${user?.simDate ?? ''}`
-    : null
+  // Fetched apart, so switching range reloads only the chart and the stats stay on screen.
+  const tickerKey = selectedTicker && `${selectedTicker}|${user?.simDate ?? 'latest'}`
+  const analysis = useAsyncData(tickerKey, () => getStockAnalysis(selectedTicker, token))
+  const history = useAsyncData(tickerKey && `${tickerKey}|${selectedRange}`, () =>
+    getStockHistory(selectedTicker, selectedRange, token)
+  )
 
-  const { data, error, loading } = useAsyncData(requestKey, async () => {
-    const [analysis, history] = await Promise.all([
-      getStockAnalysis(selectedTicker, user?.simDate),
-      getStockHistory(selectedTicker, selectedRange, user?.simDate),
-    ])
-
-    return { analysis, history }
-  })
-
-  const showPanel = !loading && !error && data?.analysis
+  const error = analysis.error || history.error
+  // Each hook keeps its last result while the next loads, so wait until both describe this ticker.
+  const showPanel = !analysis.loading && analysis.data && history.data?.ticker === analysis.data.ticker
+  const loading = Boolean(selectedTicker) && !showPanel && !error
 
   return (
     <PageContainer>
@@ -186,8 +184,8 @@ export default function Analysis() {
       <AsyncStatus loading={loading} error={error} className="mt-6" />
       {showPanel ? (
         <AnalysisPanel
-          analysis={data.analysis}
-          history={data.history}
+          analysis={analysis.data}
+          history={history.data}
           selectedRange={selectedRange}
           onSelectRange={setSelectedRange}
         />

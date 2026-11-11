@@ -4,7 +4,7 @@
  * Guests can browse and search; buying or watching sends them to the login page.
  */
 import { useMemo, useState } from 'react'
-import { buyStock, getStocks } from '../services/stockApi'
+import { getStocks } from '../services/stockApi'
 import { formatDate, formatPrice, pluralize } from '../utils/formatters'
 import { matchesStockQuery } from '../utils/stockSearch'
 import { parseTradeQuantity } from '../utils/trade'
@@ -62,7 +62,7 @@ function StockRow({ stock, quantity, onQuantityChange, watchPending, onWatch, bu
 }
 
 export default function TopStocks({ navigate }) {
-  const { token, isAuthenticated, user } = useAuth()
+  const { token, isAuthenticated, user, trade } = useAuth()
   const simDate = user?.simDate
 
   const [search, setSearch] = useState('')
@@ -70,7 +70,7 @@ export default function TopStocks({ navigate }) {
   const [buyingTicker, setBuyingTicker] = useState(null)
   const [feedback, setFeedback] = useState('')
 
-  const { data: stocks, error, loading } = useAsyncData(simDate ?? 'latest', () => getStocks(simDate))
+  const { data: stocks, error, loading } = useAsyncData(simDate ?? 'latest', () => getStocks(token))
   const watchlist = useWatchlist({ token, isAuthenticated, simDate })
 
   const visibleStocks = useMemo(
@@ -91,7 +91,7 @@ export default function TopStocks({ navigate }) {
     setFeedback('')
 
     try {
-      await buyStock(token, ticker, quantity)
+      await trade('buy', ticker, quantity)
       setFeedback(`Bought ${quantity} ${pluralize(quantity, 'share')} of ${ticker}.`)
     } catch (requestError) {
       setFeedback(requestError.message || 'Trade failed')

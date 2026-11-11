@@ -1,18 +1,20 @@
 /**
  * Who's logged in and their simulated date, which the navbar advances and every
- * priced page reads. Mirrored to localStorage so a refresh keeps the session.
- * Actions throw on failure, so the form or control that called one shows the message.
+ * priced page reads. Mirrored to localStorage so a refresh keeps the session and
+ * other tabs follow it. Actions throw on failure, so the form or control that
+ * called one shows the message.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { getCurrentUserRequest, loginRequest, registerRequest } from '../services/authApi'
-import { advanceSimDay, resetSimulation as resetSimulationRequest } from '../services/stockApi'
+import { subscribeToRejectedToken } from '../services/httpClient'
+import { advanceSimDay, placeOrder, resetSimulation as resetSimulationRequest } from '../services/stockApi'
+import { toApiDate } from '../utils/formatters'
 import { AuthContext } from './AuthContextInstance'
 
 const AUTH_STORAGE_KEY = 'stockscope_auth'
 const EMPTY_SESSION = { token: null, user: null }
-
-// The token is bad or its user is gone. Anything else (network, 5xx) says nothing about the session.
-const SESSION_INVALID_STATUSES = new Set([401, 404])
+// The API's answer to an order priced on a date the account has since left.
+const STALE_SIM_DATE_STATUS = 409
 
 function readStoredSession() {
   try {
@@ -30,28 +32,31 @@ export function AuthProvider({ children }) {
     else localStorage.removeItem(AUTH_STORAGE_KEY)
   }, [token, user])
 
-  // Mount only: another tab may have advanced the date since this session was cached,
-  // whereas a fresh login already returns the authoritative user.
+  // Another tab logged in or out, traded, or moved the simulated date.
+  useEffect(() => {
+    const followOtherTab = (event) => event.key === AUTH_STORAGE_KEY && setSession(readStoredSession())
+    window.addEventListener('storage', followOtherTab)
+    return () => window.removeEventListener('storage', followOtherTab)
+  }, [])
+
+  // The API refused this session's token (expired, or the account is gone), on any request.
+  useEffect(
+    () =>
+      subscribeToRejectedToken((rejectedToken) =>
+        setSession((current) => (current.token === rejectedToken ? EMPTY_SESSION : current))
+      ),
+    []
+  )
+
+  // Re-fetches the user on load and whenever `userRefreshes` is bumped, since the cached
+  // copy goes stale when another device trades or moves the date.
+  const [userRefreshes, setUserRefreshes] = useState(0)
   useEffect(() => {
     if (!token) return
-
-    let cancelled = false
-    const updateIfCurrent = (update) => {
-      if (!cancelled) setSession((previous) => (previous.token === token ? update(previous) : previous))
-    }
-
     getCurrentUserRequest(token)
-      .then((result) => updateIfCurrent((previous) => ({ ...previous, user: result.user })))
-      .catch((error) => {
-        if (SESSION_INVALID_STATUSES.has(error?.status)) updateIfCurrent(() => EMPTY_SESSION)
-        else console.warn('Could not refresh the current user, keeping the cached session:', error)
-      })
-
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+      .then((result) => setSession((current) => (current.token === token ? { ...current, user: result.user } : current)))
+      .catch((error) => console.warn('Could not refresh the current user, keeping the cached one:', error))
+  }, [token, userRefreshes])
 
   const login = useCallback(async (username, password) => {
     setSession(await loginRequest(username, password))
@@ -68,7 +73,7 @@ export function AuthProvider({ children }) {
     async (days = 1) => {
       const result = await advanceSimDay(token, days)
       if (!result.atEnd) {
-        setSession((previous) => ({ ...previous, user: { ...previous.user, simDate: result.simDate } }))
+        setSession((current) => ({ ...current, user: { ...current.user, simDate: result.simDate } }))
       }
       return result
     },
@@ -78,14 +83,33 @@ export function AuthProvider({ children }) {
   const resetSimulation = useCallback(
     async (startDate) => {
       const result = await resetSimulationRequest(token, startDate)
-      setSession((previous) => ({ ...previous, user: result.user }))
+      setSession((current) => ({ ...current, user: result.user }))
     },
     [token]
   )
 
+  /**
+   * Places a 'buy' or 'sell' priced at the date this tab is showing. If the account has
+   * moved to another date since, the API refuses it and the user is re-fetched, which
+   * reprices every page before they try again.
+   */
+  const trade = useCallback(
+    async (side, ticker, quantity) => {
+      try {
+        const result = await placeOrder(token, side, { ticker, quantity, simDate: toApiDate(user.simDate) })
+        setSession((current) => ({ ...current, user: result.user }))
+        return result
+      } catch (error) {
+        if (error.status === STALE_SIM_DATE_STATUS) setUserRefreshes((count) => count + 1)
+        throw error
+      }
+    },
+    [token, user]
+  )
+
   const value = useMemo(
-    () => ({ token, user, isAuthenticated: Boolean(token), login, register, logout, advanceDay, resetSimulation }),
-    [token, user, login, register, logout, advanceDay, resetSimulation]
+    () => ({ token, user, isAuthenticated: Boolean(token), login, register, logout, advanceDay, resetSimulation, trade }),
+    [token, user, login, register, logout, advanceDay, resetSimulation, trade]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

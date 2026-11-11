@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { validateLoginPayload, validateRegisterPayload } from '../src/validators/authValidator.js';
-import { validateStockPayload, validateTradePayload } from '../src/validators/stockValidator.js';
-import { validateResetPayload, validateStartDate } from '../src/validators/simulatorValidator.js';
+import { validateStockPayload } from '../src/validators/stockValidator.js';
+import { validateTradePayload } from '../src/validators/tradeValidator.js';
+import { validateAdvancePayload, validateResetPayload, validateStartDate } from '../src/validators/simulatorValidator.js';
 
 const validRegistration = {
   username: 'trader_01',
@@ -66,23 +67,29 @@ describe('validateLoginPayload', () => {
 });
 
 describe('validateTradePayload', () => {
+  const order = { ticker: 'AAPL', quantity: 1, simDate: '2020-01-02' };
+
   it.each([5, '5', 1_000_000])('accepts quantity %j', (quantity) => {
-    expect(validateTradePayload({ ticker: 'aapl', quantity })).toEqual([]);
+    expect(validateTradePayload({ ...order, quantity })).toEqual([]);
   });
 
-  it.each([0, -1, 1.5, '1e3', '12abc', ' 7 ', '', null, true, [3], 1_000_001])(
+  it.each([0, -1, '-1', 1.5, '1e3', '12abc', ' 7 ', '', null, true, [3], 1_000_001])(
     'rejects quantity %j',
     (quantity) => {
-      expect(validateTradePayload({ ticker: 'AAPL', quantity })).not.toEqual([]);
+      expect(validateTradePayload({ ...order, quantity })).not.toEqual([]);
     }
   );
 
   it.each(['', '   ', 'NOT A TICKER', 'ABCDEFGHIJK', { $ne: null }])('rejects ticker %j', (ticker) => {
-    expect(validateTradePayload({ ticker, quantity: 1 })).not.toEqual([]);
+    expect(validateTradePayload({ ...order, ticker })).not.toEqual([]);
   });
 
   it('accepts share-class tickers', () => {
-    expect(validateTradePayload({ ticker: 'BRK-B', quantity: 1 })).toEqual([]);
+    expect(validateTradePayload({ ...order, ticker: 'BRK-B' })).toEqual([]);
+  });
+
+  it.each([undefined, '', '01/02/2020', '2020-02-31', 1577923200000])('rejects simDate %j', (simDate) => {
+    expect(validateTradePayload({ ...order, simDate })).not.toEqual([]);
   });
 });
 
@@ -112,5 +119,17 @@ describe('simulator start dates', () => {
     expect(validateStartDate('Jan 5 2020')).not.toEqual([]);
     expect(validateStartDate(1577836800000)).not.toEqual([]);
     expect(validateStartDate('2030-01-01')).not.toEqual([]);
+  });
+});
+
+describe('validateAdvancePayload', () => {
+  it('lets days default, and accepts whole numbers in range', () => {
+    expect(validateAdvancePayload({})).toEqual([]);
+    expect(validateAdvancePayload({ days: 30 })).toEqual([]);
+    expect(validateAdvancePayload({ days: '365' })).toEqual([]);
+  });
+
+  it.each([0, -5, 1.5, 'abc', 3651, [7]])('rejects days %j rather than silently advancing one', (days) => {
+    expect(validateAdvancePayload({ days })).not.toEqual([]);
   });
 });

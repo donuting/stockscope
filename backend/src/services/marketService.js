@@ -1,21 +1,13 @@
-/**
- * Public market data, anchored to an `asOf` date rather than "now". The frontend
- * passes the user's simDate; leaving it out gives guests the dataset's latest date.
- */
+/** Market data as of a date: the roster with prices, market movers, and one ticker's history and stats. */
 import { prisma } from '../utils/database.js';
 import { createCache } from '../utils/cacheUtils.js';
-import { toWholeNumber } from '../utils/stocks.js';
-import { addDaysUTC, parseAsOf, startOfYearUTC, toDateOnlyString } from '../utils/dates.js';
-import { loadDayOverDayPricing, percentChange } from '../services/pricingService.js';
-import { findStockOrThrow } from '../services/stockService.js';
+import { addDaysUTC, startOfYearUTC, toDateOnlyString } from '../utils/dates.js';
 import { notFound } from '../utils/httpErrors.js';
+import { closeOnOrBefore, loadDayOverDayPricing, percentChange } from './pricingService.js';
 import {
-  DEFAULT_RANGE,
   FIFTY_TWO_WEEK_DAYS,
   MARKET_MOVERS_CACHE_MAX_ENTRIES,
   MARKET_MOVERS_CACHE_TTL_MS,
-  MARKET_MOVERS_DEFAULT_LIMIT,
-  MARKET_MOVERS_MAX_LIMIT,
   MARKET_MOVERS_WINDOW_DAYS,
   MIN_POINTS_FOR_CHANGE,
   RANGE_LOOKBACK_DAYS,
@@ -33,10 +25,9 @@ function compareByDelta(a, b) {
   return b.delta - a.delta || a.ticker.localeCompare(b.ticker);
 }
 
-export const getAllStocks = async (req, res) => {
-  const pricing = await loadDayOverDayPricing(parseAsOf(req.query.asOf));
-  const { currentDate, currentByTicker, previousCloseByTicker } = pricing;
-  if (!currentDate) return res.json([]);
+export async function listPricedStocks(asOf) {
+  const { currentDate, currentByTicker, previousCloseByTicker } = await loadDayOverDayPricing(asOf);
+  if (!currentDate) return [];
 
   const stocks = await prisma.stock.findMany({ select: { ticker: true, name: true, sector: true } });
 
@@ -52,8 +43,8 @@ export const getAllStocks = async (req, res) => {
     };
   });
 
-  res.json(priced.sort(compareByDelta));
-};
+  return priced.sort(compareByDelta);
+}
 
 /** Gainers and losers over the trailing window, from one scan since they're the same work. */
 async function computeMarketMovers(asOf, limit) {
@@ -101,64 +92,35 @@ async function computeMarketMovers(asOf, limit) {
   };
 }
 
-export const getMarketMovers = async (req, res) => {
-  const requestedLimit = toWholeNumber(req.query.limit);
-  const limit = requestedLimit > 0 ? Math.min(requestedLimit, MARKET_MOVERS_MAX_LIMIT) : MARKET_MOVERS_DEFAULT_LIMIT;
-  const asOf = parseAsOf(req.query.asOf);
-
+/** Cached, because history never changes and every account on the same date gets the same answer. */
+export async function getMarketMovers(asOf, limit) {
   const cacheKey = `${toDateOnlyString(asOf)}:${limit}`;
-  let movers = marketMoversCache.get(cacheKey);
+  const cached = marketMoversCache.get(cacheKey);
+  if (cached) return cached;
 
-  if (!movers) {
-    movers = await computeMarketMovers(asOf, limit);
-    marketMoversCache.set(cacheKey, movers);
-  }
-
-  res.json(movers);
-};
-
-/** An unrecognized or repeated ?range falls back to the default. */
-function parseRange(rawRange) {
-  const range = typeof rawRange === 'string' ? rawRange.toUpperCase() : DEFAULT_RANGE;
-  return range === YTD_RANGE || range in RANGE_LOOKBACK_DAYS ? range : DEFAULT_RANGE;
+  const movers = await computeMarketMovers(asOf, limit);
+  marketMoversCache.set(cacheKey, movers);
+  return movers;
 }
 
-export const getStockHistory = async (req, res) => {
-  const { ticker } = await findStockOrThrow(req.params.ticker);
-  const range = parseRange(req.query.range);
-  const asOf = parseAsOf(req.query.asOf);
+export function getPriceHistory(ticker, range, asOf) {
   const start = range === YTD_RANGE ? startOfYearUTC(asOf) : addDaysUTC(asOf, -RANGE_LOOKBACK_DAYS[range]);
 
-  const points = await prisma.priceHistory.findMany({
+  return prisma.priceHistory.findMany({
     where: { ticker, date: { gte: start, lte: asOf } },
     orderBy: { date: 'asc' },
     select: { date: true, close: true },
   });
-
-  res.json({ ticker, range, points });
-};
-
-/** Most recent close at or before a date, or null if there's no history that far back. */
-async function closeOnOrBefore(ticker, date) {
-  const row = await prisma.priceHistory.findFirst({
-    where: { ticker, date: { lte: date } },
-    orderBy: { date: 'desc' },
-    select: { close: true },
-  });
-  return row?.close ?? null;
 }
 
-export const getStockAnalysis = async (req, res) => {
-  const stock = await findStockOrThrow(req.params.ticker);
-  const { ticker } = stock;
-
+/** The latest bar at or before `asOf`, with trailing returns and the 52-week band measured from it. */
+export async function getStockAnalysis(ticker, asOf) {
   const current = await prisma.priceHistory.findFirst({
-    where: { ticker, date: { lte: parseAsOf(req.query.asOf) } },
+    where: { ticker, date: { lte: asOf } },
     orderBy: { date: 'desc' },
   });
   if (!current) throw notFound(`No price data for ${ticker} on or before that date`);
 
-  // Measured back from the row's own date: asOf may be a weekend or holiday.
   const { date, close: price, high, low, volume } = current;
   const returnOver = async (range) =>
     percentChange(price, await closeOnOrBefore(ticker, addDaysUTC(date, -RANGE_LOOKBACK_DAYS[range])));
@@ -181,8 +143,7 @@ export const getStockAnalysis = async (req, res) => {
     }),
   ]);
 
-  res.json({
-    ...stock,
+  return {
     asOf: date,
     price,
     high,
@@ -190,5 +151,5 @@ export const getStockAnalysis = async (req, res) => {
     volume: Number(volume),
     returns: { oneDay, oneWeek, oneMonth, sixMonths, oneYear, ytd: percentChange(price, ytdRow?.close) },
     fiftyTwoWeek: { high: band._max.high ?? high, low: band._min.low ?? low },
-  });
-};
+  };
+}

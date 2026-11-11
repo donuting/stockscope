@@ -7,8 +7,9 @@
  */
 import YahooFinance from 'yahoo-finance2';
 import { prisma } from '../utils/database.js';
-import { DATA_START_DATE, SIMULATOR_END_DATE, SP500_CONSTITUENTS_URL } from '../data/simulatorConfig.js';
+import { DATA_START_DATE, SIMULATOR_END_DATE, SP500_CONSTITUENTS_URL } from '../config/simulator.js';
 import { parseCsv } from '../utils/csv.js';
+import { addDaysUTC } from '../utils/dates.js';
 
 const REQUEST_DELAY_MS = 300;
 const PRICE_FIELDS = ['open', 'high', 'low', 'close'];
@@ -44,7 +45,8 @@ async function isAlreadyBackfilled(ticker) {
 async function backfillTicker({ ticker, name, sector }) {
   const { quotes = [] } = await yahooFinance.chart(ticker, {
     period1: DATA_START_DATE,
-    period2: SIMULATOR_END_DATE,
+    // Yahoo excludes period2 itself, so ask for one day past the last bar wanted.
+    period2: addDaysUTC(SIMULATOR_END_DATE, 1),
     interval: '1d',
   });
 

@@ -13,8 +13,9 @@ const API_REQUESTS_PER_MINUTE = 300;
 const REGISTER_ATTEMPTS = 20;
 const REGISTER_ATTEMPT_WINDOW_MS = 15 * MINUTE_MS;
 const ACCOUNTS_PER_DAY = 1;
-const FAILED_LOGINS = 10;
 const FAILED_LOGIN_WINDOW_MS = 15 * MINUTE_MS;
+const FAILED_LOGINS_PER_IP = 10;
+const FAILED_LOGINS_PER_ACCOUNT = 20;
 const TRADES_PER_SECOND = 1;
 
 const limiter = (windowMs, limit, error, options) =>
@@ -40,9 +41,18 @@ export const registrationLimiter = limiter(
 
 export const loginLimiter = limiter(
   FAILED_LOGIN_WINDOW_MS,
-  FAILED_LOGINS,
+  FAILED_LOGINS_PER_IP,
   'Too many failed login attempts. Try again in 15 minutes.',
   { skipSuccessfulRequests: true }
+);
+
+// Keyed by the username being guessed, so one account can't be attacked from many IPs.
+// Runs after validation, which guarantees the username is a string.
+export const accountLoginLimiter = limiter(
+  FAILED_LOGIN_WINDOW_MS,
+  FAILED_LOGINS_PER_ACCOUNT,
+  'Too many failed login attempts for this account. Try again in 15 minutes.',
+  { skipSuccessfulRequests: true, keyGenerator: (req) => req.body.username.trim().toLowerCase() }
 );
 
 // Keyed by account (authenticate runs first), so users behind one IP don't share

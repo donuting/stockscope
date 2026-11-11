@@ -1,9 +1,9 @@
 /**
- * Cash, holdings value, net worth, inline buy/sell, and restarting the simulation.
+ * Cash, holdings value, net worth, inline buy/sell, recent trades, and restarting the simulation.
  * Holdings are priced at simDate, which the navbar advances, so the fetch is keyed on it.
  */
 import { useEffect, useState } from 'react'
-import { buyStock, getPortfolio, sellStock } from '../services/stockApi'
+import { getPortfolio, getTransactions } from '../services/stockApi'
 import { deltaToneClass, formatDate, formatPrice, formatWholePrice } from '../utils/formatters'
 import { parseTradeQuantity, validateSellQuantity } from '../utils/trade'
 import { SIM_MAX_DATE, SIM_MIN_DATE, STARTING_CASH } from '../utils/constants'
@@ -11,6 +11,7 @@ import { useAuth } from '../hooks/useAuth'
 import { useAsyncData } from '../hooks/useAsyncData'
 import { useQuantityInputs } from '../hooks/useQuantityInputs'
 import PageContainer from '../components/layout/PageContainer'
+import TradeHistory from '../components/stocks/TradeHistory'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import QuantityInput from '../components/ui/QuantityInput'
@@ -38,10 +39,7 @@ function ResetSimulationPanel({ onReset }) {
   const [error, setError] = useState('')
 
   const handleReset = async () => {
-    if (!newStartDate) {
-      setError('Pick a date first.')
-      return
-    }
+    if (!newStartDate) return setError('Pick a date first.')
 
     const confirmed = window.confirm(
       `Restart your simulation on ${newStartDate}? This will reset your cash balance to ` +
@@ -133,7 +131,7 @@ function HoldingRow({ holding, quantity, onQuantityChange, pending, onBuy, onSel
 }
 
 export default function Portfolio({ navigate }) {
-  const { token, isAuthenticated, user, resetSimulation } = useAuth()
+  const { token, isAuthenticated, user, resetSimulation, trade } = useAuth()
   const [actionError, setActionError] = useState('')
   const [getQuantity, setQuantity] = useQuantityInputs()
   const [pendingTicker, setPendingTicker] = useState(null)
@@ -144,20 +142,24 @@ export default function Portfolio({ navigate }) {
     if (!isAuthenticated) navigate('login')
   }, [isAuthenticated, navigate])
 
+  // The last result stays on screen while the next loads, so a trade doesn't blank the page.
   const requestKey = isAuthenticated ? `${user?.simDate ?? ''}|${reloadNonce}` : null
-  const { data: portfolio, error, loading } = useAsyncData(requestKey, () => getPortfolio(token))
+  const { data, error } = useAsyncData(requestKey, async () => {
+    const [portfolio, transactions] = await Promise.all([getPortfolio(token), getTransactions(token)])
+    return { portfolio, transactions }
+  })
 
-  const submitTrade = async (holding, trade, validate) => {
+  const submitTrade = async (side, holding) => {
     const { ticker } = holding
     const { quantity, error: quantityError } = parseTradeQuantity(getQuantity(ticker))
-    const problem = quantityError ?? validate?.(quantity, holding.quantity, ticker)
+    const problem = quantityError ?? (side === 'sell' ? validateSellQuantity(quantity, holding.quantity, ticker) : null)
 
     setActionError(problem ?? '')
     if (problem) return
 
     setPendingTicker(ticker)
     try {
-      await trade(token, ticker, quantity)
+      await trade(side, ticker, quantity)
       setReloadNonce((count) => count + 1)
     } catch (requestError) {
       setActionError(requestError.message || 'Trade failed')
@@ -168,7 +170,7 @@ export default function Portfolio({ navigate }) {
 
   if (!isAuthenticated) return null
 
-  if (loading || error || !portfolio) {
+  if (!data) {
     return (
       <PageContainer>
         <StatusMessage tone={error ? 'error' : 'loading'}>{error || 'Loading your portfolio...'}</StatusMessage>
@@ -176,7 +178,7 @@ export default function Portfolio({ navigate }) {
     )
   }
 
-  const { totals, holdings } = portfolio
+  const { totals, holdings } = data.portfolio
 
   return (
     <PageContainer>
@@ -212,8 +214,8 @@ export default function Portfolio({ navigate }) {
               quantity={getQuantity(holding.ticker)}
               onQuantityChange={(value) => setQuantity(holding.ticker, value)}
               pending={pendingTicker === holding.ticker}
-              onBuy={() => submitTrade(holding, buyStock)}
-              onSell={() => submitTrade(holding, sellStock, validateSellQuantity)}
+              onBuy={() => submitTrade('buy', holding)}
+              onSell={() => submitTrade('sell', holding)}
             />
           ))}
           {holdings.length === 0 && (
@@ -221,6 +223,7 @@ export default function Portfolio({ navigate }) {
           )}
         </TableBody>
       </Table>
+      <TradeHistory transactions={data.transactions} />
     </PageContainer>
   )
 }

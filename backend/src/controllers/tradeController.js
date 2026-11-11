@@ -7,6 +7,7 @@ const handleTrade = (side, message) => async (req, res) => {
     userId: req.userId,
     ticker: normalizeTicker(req.body.ticker),
     quantity: toWholeNumber(req.body.quantity),
+    expectedSimDate: req.body.simDate,
   });
 
   res.status(201).json({ message, ...result });

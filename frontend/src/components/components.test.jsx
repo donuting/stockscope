@@ -91,7 +91,9 @@ describe('AuthProvider session refresh', () => {
   }
 
   it('logs out when the server rejects the stored token', async () => {
-    authApi.getCurrentUserRequest.mockRejectedValue(Object.assign(new Error('expired'), { status: 401 }))
+    authApi.getCurrentUserRequest.mockImplementation((token) => request('/auth/me', { token }))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{"error":"Invalid or expired token"}', { status: 401 }))
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
     renderWithStoredSession()
 
     await waitFor(() => expect(screen.getByText('signed out')).toBeInTheDocument())
@@ -105,6 +107,39 @@ describe('AuthProvider session refresh', () => {
 
     await waitFor(() => expect(authApi.getCurrentUserRequest).toHaveBeenCalled())
     expect(screen.getByText('signed in as trader')).toBeInTheDocument()
+  })
+
+  it('follows a logout made in another tab', async () => {
+    authApi.getCurrentUserRequest.mockResolvedValue({ user: storedSession.user })
+    renderWithStoredSession()
+    expect(screen.getByText('signed in as trader')).toBeInTheDocument()
+
+    localStorage.removeItem('stockscope_auth')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'stockscope_auth' }))
+
+    expect(await screen.findByText('signed out')).toBeInTheDocument()
+  })
+
+  it('prices an order at the date on screen, and re-fetches the user when the account has moved on', async () => {
+    authApi.getCurrentUserRequest.mockResolvedValue({ user: storedSession.user })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{"error":"Your simulated date changed"}', { status: 409 }))
+
+    function BuyButton() {
+      const { trade } = useAuth()
+      return <button onClick={() => trade('buy', 'AAPL', 1).catch(() => {})}>buy</button>
+    }
+    localStorage.setItem('stockscope_auth', JSON.stringify(storedSession))
+    render(
+      <AuthProvider>
+        <BuyButton />
+      </AuthProvider>
+    )
+    await userEvent.setup().click(screen.getByRole('button', { name: 'buy' }))
+
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual({ ticker: 'AAPL', quantity: 1, simDate: '2020-01-02' })
+    await waitFor(() => expect(authApi.getCurrentUserRequest).toHaveBeenCalledTimes(2))
   })
 
   it('survives corrupt stored JSON', () => {
@@ -149,6 +184,7 @@ describe('Login page', () => {
 
   it('goes to the portfolio after a successful login', async () => {
     authApi.loginRequest.mockResolvedValue({ token: 't', user: { username: 'trader' } })
+    authApi.getCurrentUserRequest.mockResolvedValue({ user: { username: 'trader' } })
     const user = userEvent.setup()
     const navigate = renderLogin()
 

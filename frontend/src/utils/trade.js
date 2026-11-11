@@ -1,8 +1,6 @@
 /** Client-side trade checks, for a specific message without a round trip. The backend has the final say. */
+import { MAX_TRADE_QUANTITY } from './constants'
 import { pluralize } from './formatters'
-
-/** Mirrors MAX_TRADE_QUANTITY in the backend's utils/stocks.js. */
-export const MAX_TRADE_QUANTITY = 1_000_000
 
 /**
  * Parses a quantity input, returning `{ quantity }` or `{ error }`. Digits only, because

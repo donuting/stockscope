@@ -4,9 +4,6 @@
 const TICKER_PATTERN = /^[A-Z0-9.-]{1,10}$/;
 const WHOLE_NUMBER_PATTERN = /^\d{1,15}$/;
 
-// Keeps an absurd order a clean 400 rather than an overflow in the database's 32-bit int column.
-export const MAX_TRADE_QUANTITY = 1_000_000;
-
 export const normalizeTicker = (ticker) => String(ticker ?? '').trim().toUpperCase();
 
 export const isValidTicker = (value) => typeof value === 'string' && TICKER_PATTERN.test(normalizeTicker(value));

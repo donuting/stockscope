@@ -8,7 +8,6 @@ env.bak/
 
 # Prisma
 /src/generated/prisma
-/prisma/migrations/
 
 # IDE and Editors
 .vscode/

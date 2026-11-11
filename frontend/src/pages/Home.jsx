@@ -1,4 +1,4 @@
-import { getMarketMovers, getSimulatorStats } from '../services/stockApi'
+import { getMarketMovers, getSimulatorStats, getStocks } from '../services/stockApi'
 import { formatCount, formatPrice, formatWholePrice } from '../utils/formatters'
 import { MARKET_MOVERS_WINDOW_DAYS, SIM_MAX_DATE, SIM_MIN_DATE, STARTING_CASH } from '../utils/constants'
 import { useAuth } from '../hooks/useAuth'
@@ -10,25 +10,16 @@ import DeltaValue from '../components/ui/DeltaValue'
 import TickerTape from '../components/ui/TickerTape'
 import { AsyncStatus } from '../components/ui/StatusMessage'
 
-const TAPE_ITEMS = [
-  { ticker: 'AAPL', price: 182.52, delta: 1.45 },
-  { ticker: 'NVDA', price: 875.12, delta: 4.21 },
-  { ticker: 'TSLA', price: 171.05, delta: -2.18 },
-  { ticker: 'MSFT', price: 420.55, delta: -0.12 },
-  { ticker: 'AMZN', price: 178.32, delta: 0.86 },
-  { ticker: 'GOOGL', price: 164.9, delta: 0.53 },
-  { ticker: 'META', price: 485.2, delta: 1.12 },
-  { ticker: 'NFLX', price: 612.78, delta: -0.64 },
-  { ticker: 'AMD', price: 178.44, delta: 2.05 },
-  { ticker: 'JPM', price: 198.32, delta: 0.41 },
-  { ticker: 'V', price: 275.6, delta: -0.18 },
-  { ticker: 'DIS', price: 112.85, delta: 0.77 },
-]
+const TAPE_TICKERS = new Set(['AAPL', 'NVDA', 'TSLA', 'MSFT', 'AMZN', 'GOOGL', 'META', 'NFLX', 'AMD', 'JPM', 'V', 'DIS'])
 
+/** Real closes for a few familiar names, on the same date as the rest of the page. */
 function HomeTicker() {
+  const { token, user } = useAuth()
+  const { data: stocks } = useAsyncData(`tape|${user?.simDate ?? 'latest'}`, () => getStocks(token))
+
   return (
     <TickerTape
-      items={TAPE_ITEMS}
+      items={(stocks ?? []).filter((stock) => TAPE_TICKERS.has(stock.ticker) && stock.price != null)}
       getKey={(item) => item.ticker}
       renderItem={(item) => (
         <>
@@ -93,10 +84,10 @@ function SimulatorStatsPanel() {
 }
 
 function MarketMovers() {
-  const { user } = useAuth()
+  const { token, user } = useAuth()
 
   const { data: movers, error, loading } = useAsyncData(user?.simDate ?? 'latest', () =>
-    getMarketMovers(user?.simDate)
+    getMarketMovers(token)
   )
 
   return (

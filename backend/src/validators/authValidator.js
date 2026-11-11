@@ -1,13 +1,15 @@
 /** Registration and login payloads. Each validator returns a list of problems, empty when valid. */
 import { validateStartDate } from './simulatorValidator.js';
 
-const USERNAME_MIN_LENGTH = 3;
-const USERNAME_MAX_LENGTH = 32;
+// Exported for the frontend's drift test, which keeps its copies of these rules in step.
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 32;
+export const PASSWORD_MIN_LENGTH = 8;
+export const EMAIL_MAX_LENGTH = 254;
+
 const USERNAME_PATTERN = /^[A-Za-z0-9_.-]+$/;
-const PASSWORD_MIN_LENGTH = 8;
 // bcrypt silently ignores everything past 72 bytes, so longer passwords are refused rather than truncated.
 const PASSWORD_MAX_BYTES = 72;
-const EMAIL_MAX_LENGTH = 254;
 // Deliberately permissive: truly validating an address means sending to it.
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

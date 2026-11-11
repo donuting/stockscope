@@ -9,9 +9,12 @@ export function createHttpError(status, message, details) {
 }
 
 export const badRequest = (message) => createHttpError(400, message);
+export const unauthorized = (message) => createHttpError(401, message);
 export const notFound = (message) => createHttpError(404, message);
+export const conflict = (message) => createHttpError(409, message);
+export const tooManyRequests = (message) => createHttpError(429, message);
 
 /** For `.catch()` on a write: turns a unique-index collision into a 409 with this message. */
 export const conflictOnUniqueViolation = (message) => (error) => {
-  throw error?.code === UNIQUE_VIOLATION ? createHttpError(409, message) : error;
+  throw error?.code === UNIQUE_VIOLATION ? conflict(message) : error;
 };

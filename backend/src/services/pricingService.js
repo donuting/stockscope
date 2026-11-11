@@ -1,16 +1,36 @@
 /** Pricing tickers as of a point in the simulated timeline. */
 import { prisma } from '../utils/database.js';
+import { SIMULATOR_END_DATE } from '../config/simulator.js';
+import { getUserOrThrow } from './userService.js';
 
 const DAY_OVER_DAY_WINDOW = 2;
 
+/**
+ * The date market data is read at: the account's simDate, or the dataset's end for a
+ * guest. Decided here from the token rather than taken from the request, so a logged-in
+ * client is never served prices from its own future.
+ */
+export const marketDateFor = async (userId) =>
+  userId ? (await getUserOrThrow(prisma, userId)).simDate : SIMULATOR_END_DATE;
+
 /** The next date in the dataset, which steps over weekends and holidays. Null past the end. */
-export async function findTradingDayOnOrAfter(date) {
-  const row = await prisma.priceHistory.findFirst({
+export async function findTradingDayOnOrAfter(date, client = prisma) {
+  const row = await client.priceHistory.findFirst({
     where: { date: { gte: date } },
     orderBy: { date: 'asc' },
     select: { date: true },
   });
   return row?.date ?? null;
+}
+
+/** Most recent close at or before a date, or null if there's no history that far back. */
+export async function closeOnOrBefore(ticker, date) {
+  const row = await prisma.priceHistory.findFirst({
+    where: { ticker, date: { lte: date } },
+    orderBy: { date: 'desc' },
+    select: { close: true },
+  });
+  return row?.close ?? null;
 }
 
 /** Null, never 0, when there's nothing to compare: clients show that as "—" rather than "0.00%". */
