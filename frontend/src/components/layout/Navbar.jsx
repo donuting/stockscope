@@ -3,7 +3,7 @@ import { getNavRoutes } from '../../routes'
 import Button from '../ui/Button'
 import SimClock from './SimClock'
 
-export default function Navbar({ currentPage, navigate }) {
+export default function Navbar({ currentPage, navigate, onStartTour }) {
   const { isAuthenticated, user, logout } = useAuth()
 
   const navRoutes = getNavRoutes(isAuthenticated)
@@ -43,6 +43,9 @@ export default function Navbar({ currentPage, navigate }) {
           )
         })}
         {isAuthenticated && user?.simDate && <SimClock simDate={user.simDate} />}
+        <Button variant="buy" size="sm" onClick={onStartTour} className="py-1.5">
+          Demo
+        </Button>
 
         {isAuthenticated ? (
           <Button variant="secondary" size="sm" onClick={handleLogout} className="py-1.5">
