@@ -11,7 +11,7 @@ const RADIUS_CLASSES = {
   xl: 'rounded-2xl',
 }
 
-// Depth comes from the surface step and a hairline edge; the inset top line catches the light.
+// Depth comes from the surface step and a hairline edge; shadow-card adds the theme's own lift.
 const SURFACE_CLASSES = {
   flat: 'border-hairline bg-surface-1',
   elevated: 'border-hairline-strong bg-surface-2 shadow-card',

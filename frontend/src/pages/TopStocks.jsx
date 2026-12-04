@@ -48,7 +48,6 @@ function StockRow({ stock, quantity, onQuantityChange, watchPending, onWatch, bu
             disabled={watchPending}
             title="Add to watchlist"
             aria-label={`Add ${ticker} to watchlist`}
-            className="hover:text-accent-text"
           >
             <StarIcon />
           </Button>

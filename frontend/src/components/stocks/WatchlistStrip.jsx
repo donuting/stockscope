@@ -1,6 +1,7 @@
 import { formatPrice } from '../../utils/formatters'
 import Button from '../ui/Button'
 import Card from '../ui/Card'
+import CloseIcon from '../ui/CloseIcon'
 import DeltaValue from '../ui/DeltaValue'
 import QuantityInput from '../ui/QuantityInput'
 import StarIcon from '../ui/StarIcon'
@@ -15,9 +16,7 @@ function WatchlistCard({ stock, onRemove, removing, quantity, onQuantityChange, 
         aria-label={`Remove ${stock.ticker} from watchlist`}
         className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-md text-ink-subtle opacity-0 transition-[opacity,color,background-color] hover:bg-surface-3 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100 disabled:opacity-50"
       >
-        <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
-          <path d="m3 3 6 6M9 3 3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
+        <CloseIcon />
       </button>
       <p className="text-sm font-semibold text-ink">{stock.ticker}</p>
       <p className="mb-3 truncate pr-5 text-xs text-ink-subtle" title={stock.name}>

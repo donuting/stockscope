@@ -22,7 +22,7 @@ export function TableHead({ children }) {
 export function Th({ align = 'left', children }) {
   return (
     <th
-      className={`whitespace-nowrap px-4 py-2.5 text-[11px] font-medium uppercase tracking-wider text-ink-subtle ${ALIGN_CLASSES[align]}`}
+      className={`whitespace-nowrap px-4 py-2.5 text-caps ${ALIGN_CLASSES[align]}`}
     >
       {children}
     </th>

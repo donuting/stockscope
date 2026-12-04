@@ -3,6 +3,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { MARKET_MOVERS_WINDOW_DAYS, SIM_MAX_DATE, SIM_MIN_DATE, STARTING_CASH } from '../../utils/constants'
 import { formatWholePrice } from '../../utils/formatters'
 import Button from '../ui/Button'
+import CloseIcon from '../ui/CloseIcon'
 
 const ACCOUNT_STEP = {
   page: 'login',
@@ -68,9 +69,7 @@ export default function DemoTour({ stepIndex, onStep, onExit, navigate }) {
           Tour {stepIndex + 1}/{steps.length}
         </p>
         <button type="button" onClick={onExit} aria-label="Exit tour" className="flex h-7 w-7 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-surface-3 hover:text-ink">
-          <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
-            <path d="m3 3 6 6M9 3 3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
+          <CloseIcon />
         </button>
       </div>
       <h2 className="mt-2 text-base font-semibold text-ink">{step.title}</h2>

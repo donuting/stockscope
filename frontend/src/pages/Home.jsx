@@ -8,6 +8,7 @@ import Sparkline from '../components/charts/Sparkline'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import DeltaValue from '../components/ui/DeltaValue'
+import Eyebrow from '../components/ui/Eyebrow'
 import TickerTape from '../components/ui/TickerTape'
 import { AsyncStatus } from '../components/ui/StatusMessage'
 
@@ -40,9 +41,9 @@ function Hero({ navigate, onStartTour }) {
 
   return (
     <div className="max-w-2xl">
-      <p className="-ml-1 inline-block rounded px-1 text-[13px] font-medium tracking-wide bg-highlight text-on-highlight">
+      <Eyebrow>
         S&amp;P 500 · {FIRST_YEAR}–{LAST_YEAR} · Simulated trading
-      </p>
+      </Eyebrow>
       <h1 className="mt-4 text-4xl font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[56px]">
         Replay the market, one real day at a time.
       </h1>
@@ -51,13 +52,13 @@ function Hero({ navigate, onStartTour }) {
         trade against real S&amp;P 500 closes.
       </p>
       <div className="mt-8 flex flex-wrap gap-3">
-        <Button size="md" onClick={() => navigate(isAuthenticated ? 'portfolio' : 'login')}>
+        <Button onClick={() => navigate(isAuthenticated ? 'portfolio' : 'login')}>
           Start trading
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </Button>
-        <Button variant="secondary" size="md" onClick={onStartTour}>
+        <Button variant="secondary" onClick={onStartTour}>
           Take the tour
         </Button>
       </div>
@@ -68,7 +69,7 @@ function Hero({ navigate, onStartTour }) {
 function MoverList({ title, stocks }) {
   return (
     <div>
-      <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">{title}</h3>
+      <h3 className="text-caps">{title}</h3>
       <div className="mt-2 divide-y divide-hairline">
         {stocks.map((stock) => (
           <div key={stock.ticker} className="grid grid-cols-[minmax(0,1fr)_5rem_6rem] items-center gap-4 py-2.5">

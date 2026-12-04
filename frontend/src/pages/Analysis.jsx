@@ -134,7 +134,7 @@ function AnalysisPanel({ analysis, history, selectedRange, onSelectRange }) {
         <PriceChart points={history?.points} />
       </div>
       <div className="mt-8">
-        <h3 className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
+        <h3 className="text-caps">
           52-Week Range
         </h3>
         <div className="mt-4">

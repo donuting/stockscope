@@ -19,7 +19,7 @@ export default function Navbar({ currentPage, navigate, onStartTour }) {
     <header className="sticky top-0 z-40 border-b border-hairline bg-canvas/75 backdrop-blur-md">
       <nav
         aria-label="Main"
-        className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-6 px-3 py-2.5 sm:px-8"
+        className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:gap-x-6 sm:px-8"
       >
         <button
           type="button"

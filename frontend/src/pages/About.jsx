@@ -2,6 +2,7 @@ import { formatWholePrice, toneClass } from '../utils/formatters'
 import { SIM_MAX_DATE, SIM_MIN_DATE, STARTING_CASH } from '../utils/constants'
 import PageContainer from '../components/layout/PageContainer'
 import Card from '../components/ui/Card'
+import Eyebrow from '../components/ui/Eyebrow'
 import TickerTape from '../components/ui/TickerTape'
 
 const CREATOR_NAME = 'Brady Li'
@@ -85,7 +86,7 @@ function AboutTicker() {
 function SectionLabel({ children }) {
   return (
     <div className="mb-4 flex items-center gap-3">
-      <h2 className="text-[11px] font-medium uppercase tracking-wider text-ink-subtle">{children}</h2>
+      <h2 className="text-caps">{children}</h2>
       <span className="h-px flex-1 bg-hairline" aria-hidden="true" />
     </div>
   )
@@ -106,7 +107,7 @@ export default function About() {
       <AboutTicker />
       <PageContainer>
         <div className="pb-4 pt-4">
-          <p className="-ml-1 inline-block rounded px-1 text-[13px] font-medium tracking-wide bg-highlight text-on-highlight">About</p>
+          <Eyebrow>About</Eyebrow>
           <h1 className="mt-3 text-4xl font-semibold tracking-[-0.035em] text-ink sm:text-5xl">
             StockScope
           </h1>
@@ -165,7 +166,7 @@ export default function About() {
             <dl className="divide-y divide-hairline text-sm">
               {SYSTEM_STATUS.map(([label, value]) => (
                 <div key={label} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:justify-between sm:gap-6">
-                  <dt className="shrink-0 text-[11px] font-medium uppercase tracking-wider text-ink-subtle sm:pt-0.5">{label}</dt>
+                  <dt className="shrink-0 text-caps sm:pt-0.5">{label}</dt>
                   <dd className="text-ink-muted sm:text-right">{value}</dd>
                 </div>
               ))}

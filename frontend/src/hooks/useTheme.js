@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 // Light ("warm stone") is the default; dark is opt-in and remembered per browser.
 // public/theme-init.js applies a saved choice before first paint, with the same key.
@@ -12,33 +12,27 @@ const readSavedTheme = () => {
   }
 }
 
-const applyTheme = (theme) => {
-  if (theme === 'dark') {
-    document.documentElement.dataset.theme = 'dark'
-  } else {
-    delete document.documentElement.dataset.theme
-  }
-}
-
 export function useTheme() {
-  const [theme, setTheme] = useState(() => {
-    const saved = readSavedTheme()
-    applyTheme(saved)
-    return saved
-  })
+  const [theme, setTheme] = useState(readSavedTheme)
+
+  useEffect(() => {
+    const root = document.documentElement
+    if (theme === 'dark') {
+      root.dataset.theme = 'dark'
+    } else {
+      delete root.dataset.theme
+    }
+  }, [theme])
 
   const toggleTheme = useCallback(() => {
-    setTheme((current) => {
-      const next = current === 'dark' ? 'light' : 'dark'
-      applyTheme(next)
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, next)
-      } catch {
-        // Storage blocked: the switch still works for this visit.
-      }
-      return next
-    })
-  }, [])
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, next)
+    } catch {
+      // Storage blocked: the switch still works for this visit.
+    }
+  }, [theme])
 
   return { theme, toggleTheme }
 }
