@@ -10,7 +10,7 @@ const SPACING_CLASSES = {
 
 export default function PageContainer({ children, size = 'wide', spacing = 'default' }) {
   return (
-    <main className={`mx-auto px-8 ${MAX_WIDTH_CLASSES[size]} ${SPACING_CLASSES[spacing]}`}>
+    <main className={`mx-auto px-4 sm:px-8 ${MAX_WIDTH_CLASSES[size]} ${SPACING_CLASSES[spacing]}`}>
       {children}
     </main>
   )

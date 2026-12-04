@@ -14,7 +14,8 @@
     "backfill": "node src/scripts/backfillPrices.js",
     "copy-from-azure": "node src/scripts/copyFromAzure.js",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:integration": "vitest run --config vitest.integration.config.js"
   },
   "author": "Brady Li",
   "license": "ISC",

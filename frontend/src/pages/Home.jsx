@@ -39,7 +39,7 @@ function MoverList({ title, stocks }) {
       <div className="mt-2 divide-y divide-bg-dark">
         {stocks.map((stock) => (
           <div key={stock.ticker} className="flex items-center gap-4 py-3">
-            <div className="w-32 shrink-0">
+            <div className="w-32 min-w-0">
               <p className="font-mono font-semibold text-slate-50">{stock.ticker}</p>
               <p className="truncate text-sm text-slate-400">{stock.name}</p>
             </div>

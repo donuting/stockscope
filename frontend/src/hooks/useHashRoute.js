@@ -15,11 +15,13 @@ export function useHashRoute() {
     return () => window.removeEventListener('hashchange', handleHashChange)
   }, [])
 
-  // Only writes the hash: the listener above updates state, so clicks and Back behave alike.
+  // Sets state as well as the hash: hashchange fires too late to stop the old page reacting
+  // to the same update, as Portfolio would by redirecting to login on logout.
   const navigate = useCallback((page) => {
     if (!isValidRouteId(page)) return
 
     window.location.hash = `/${page}`
+    setCurrentPage(page)
   }, [])
 
   return [currentPage, navigate]

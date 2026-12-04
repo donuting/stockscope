@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { getStockAnalysis, getStockHistory, getStocks } from '../services/stockApi'
 import { formatDate, formatLargeNumber, formatPrice } from '../utils/formatters'
 import { TICKER_SUGGESTION_LIMIT } from '../utils/constants'
-import { matchesStockQuery } from '../utils/stockSearch'
+import { searchStocks } from '../utils/stockSearch'
 import { useAuth } from '../hooks/useAuth'
 import { useAsyncData } from '../hooks/useAsyncData'
 import PageContainer from '../components/layout/PageContainer'
@@ -39,10 +39,7 @@ function TickerSearch({ onSelect }) {
   const { data: roster } = useAsyncData('ticker-roster', () => getStocks())
 
   const suggestions = useMemo(
-    () =>
-      search.trim() && roster
-        ? roster.filter((stock) => matchesStockQuery(stock, search)).slice(0, TICKER_SUGGESTION_LIMIT)
-        : [],
+    () => (search.trim() && roster ? searchStocks(roster, search).slice(0, TICKER_SUGGESTION_LIMIT) : []),
     [roster, search]
   )
 
@@ -56,6 +53,7 @@ function TickerSearch({ onSelect }) {
       <TextInput
         value={search}
         onChange={(event) => setSearch(event.target.value)}
+        onKeyDown={(event) => event.key === 'Enter' && suggestions[0] && handleSelect(suggestions[0].ticker)}
         placeholder="Search by ticker or company name..."
         aria-label="Search for a stock to analyze"
       />

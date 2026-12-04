@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import App from '../App'
 import { AuthProvider } from '../context/AuthContext'
 import Analysis from './Analysis'
 import Home from './Home'
@@ -29,6 +30,21 @@ function renderPage(page, { loggedIn = true } = {}) {
   if (loggedIn) localStorage.setItem('stockscope_auth', JSON.stringify({ token: 't', user: USER }))
   return render(<AuthProvider>{page}</AuthProvider>)
 }
+
+describe('Log out', () => {
+  it('lands on Home, even from a page that requires a login', async () => {
+    stubApi({ 'GET /auth/me': { user: USER } })
+    localStorage.setItem('stockscope_auth', JSON.stringify({ token: 't', user: USER }))
+    window.location.hash = '/portfolio'
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: /Log Out/ }))
+
+    expect(window.location.hash).toBe('#/home')
+    window.location.hash = ''
+  })
+})
 
 describe('Portfolio', () => {
   const routes = {
@@ -107,6 +123,23 @@ describe('Top Stocks', () => {
     expect(api.sent('GET /stocks')[0]).toMatchObject({ token: 'Bearer t', search: '' })
     expect(api.sent('POST /trade/buy')[0].body).toEqual({ ticker: 'AAPL', quantity: 1, simDate: '2020-01-02' })
   })
+
+  it('can buy a stock that moved to the watchlist', async () => {
+    const stock = { ticker: 'AAPL', name: 'Apple', price: 10.12, delta: 1.5 }
+    const api = stubApi({
+      'GET /auth/me': { user: USER },
+      'GET /stocks': [stock],
+      'GET /watchlist': [stock],
+      'POST /trade/buy': { user: USER },
+    })
+    const user = userEvent.setup()
+    renderPage(<TopStocks navigate={vi.fn()} />)
+
+    await user.click(await screen.findByRole('button', { name: 'Buy' }))
+
+    expect(await screen.findByText('Bought 1 share of AAPL.')).toBeInTheDocument()
+    expect(api.sent('POST /trade/buy')[0].body.ticker).toBe('AAPL')
+  })
 })
 
 describe('Home', () => {
@@ -140,7 +173,8 @@ describe('Analysis', () => {
     renderPage(<Analysis />, { loggedIn: false })
 
     await user.type(screen.getByLabelText('Search for a stock to analyze'), 'AAPL')
-    await user.click(await screen.findByRole('button', { name: /^AAPL/ }))
+    await screen.findByRole('button', { name: /^AAPL/ })
+    await user.keyboard('{Enter}')
     expect(await screen.findByText('$273.08')).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: '1M' }))
