@@ -8,6 +8,7 @@ import { AuthProvider } from '../context/AuthContext'
 import { useAuth } from '../hooks/useAuth'
 import Login from '../pages/Login'
 import SimClock from './layout/SimClock'
+import DemoTour from './layout/DemoTour'
 import WakingBanner from './layout/WakingBanner'
 import { request } from '../services/httpClient'
 import { getMarketMovers, getStocks } from '../services/stockApi'
@@ -239,5 +240,30 @@ describe('cold starts', () => {
     expect(movers.gainers.length).toBeGreaterThan(0)
     expect(movers.losers[0].sparkline.length).toBeGreaterThan(1)
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+})
+
+describe('DemoTour', () => {
+  function TourHarness({ navigate, onExit }) {
+    const [step, setStep] = useState(0)
+    return <DemoTour stepIndex={step} onStep={setStep} onExit={onExit} navigate={navigate} />
+  }
+
+  it('walks a guest through each page and ends on About', async () => {
+    const user = userEvent.setup()
+    const navigate = vi.fn()
+    const onExit = vi.fn()
+    render(
+      <AuthProvider>
+        <TourHarness navigate={navigate} onExit={onExit} />
+      </AuthProvider>
+    )
+
+    for (let clicks = 0; clicks < 4; clicks += 1) await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(navigate.mock.calls.map(([page]) => page)).toEqual(['home', 'top', 'analysis', 'login', 'about'])
+    expect(screen.getByRole('dialog')).toHaveTextContent(/learn more about me and the motivation/i)
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(onExit).toHaveBeenCalled()
   })
 })

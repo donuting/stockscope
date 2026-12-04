@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>StockScope palette options</title>
+<style>
+  /* Each theme sets the same tokens the app uses in frontend/src/styles/global.css,
+     so the winner can be copied into @theme as-is. */
+  [data-theme="dark"] {
+    --canvas: #08090a; --surface-1: #0f1011; --surface-2: #16171a; --surface-3: #1e1f23;
+    --hairline: #23252a; --hairline-strong: #34343a;
+    --ink: #f7f8f8; --ink-muted: #d0d6e0; --ink-subtle: #8a8f98;
+    --accent: #5e6ad2; --accent-hover: #4e5ac4; --accent-text: #8c97ff; --on-accent: #ffffff;
+    --gain: #4cc38a; --loss: #f2666b;
+    --card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    --eyebrow-bg: transparent; --eyebrow-ink: var(--accent-text);
+    --logo-bg: var(--accent); --logo-line: #ffffff;
+    --nav-bg: rgb(8 9 10 / 0.75);
+  }
+  [data-theme="coinbase"] {
+    --canvas: #ffffff; --surface-1: #f7f7f7; --surface-2: #ffffff; --surface-3: #eef0f3;
+    --hairline: #dee1e6; --hairline-strong: #c9ced6;
+    --ink: #0a0b0d; --ink-muted: #2b2f36; --ink-subtle: #5b616e;
+    --accent: #0052ff; --accent-hover: #003ecc; --accent-text: #0052ff; --on-accent: #ffffff;
+    --gain: #098551; --loss: #cf202f;
+    --card-shadow: 0 1px 2px rgb(10 11 13 / 0.04), 0 8px 24px rgb(10 11 13 / 0.04);
+    --eyebrow-bg: transparent; --eyebrow-ink: var(--accent-text);
+    --logo-bg: var(--accent); --logo-line: #ffffff;
+    --nav-bg: rgb(255 255 255 / 0.8);
+  }
+  [data-theme="stripe"] {
+    --canvas: #f6f9fc; --surface-1: #eef3f8; --surface-2: #ffffff; --surface-3: #e9eef5;
+    --hairline: #e3e8ee; --hairline-strong: #cfd7df;
+    --ink: #0d253d; --ink-muted: #273951; --ink-subtle: #5b6b82;
+    --accent: #533afd; --accent-hover: #4434d4; --accent-text: #4434d4; --on-accent: #ffffff;
+    --gain: #13795b; --loss: #c81e4f;
+    --card-shadow: 0 2px 5px rgb(50 50 93 / 0.06), 0 12px 32px rgb(50 50 93 / 0.06);
+    --eyebrow-bg: transparent; --eyebrow-ink: var(--accent-text);
+    --logo-bg: var(--accent); --logo-line: #ffffff;
+    --nav-bg: rgb(246 249 252 / 0.8);
+  }
+  [data-theme="ramp"] {
+    --canvas: #f4f2f0; --surface-1: #ebe8e5; --surface-2: #ffffff; --surface-3: #ebe8e5;
+    --hairline: #dfdddb; --hairline-strong: #d2cecb;
+    --ink: #0c0a08; --ink-muted: #3a3836; --ink-subtle: #63625f;
+    --accent: #1a1919; --accent-hover: #000000; --accent-text: #1a1919; --on-accent: #ffffff;
+    --gain: #2e7d32; --loss: #c0392b;
+    --card-shadow: 0 1px 2px rgb(12 10 8 / 0.04);
+    --eyebrow-bg: #e4f222; --eyebrow-ink: #0c0a08;
+    --logo-bg: #1a1919; --logo-line: #e4f222;
+    --nav-bg: rgb(244 242 240 / 0.8);
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: #e9e9ec; color: #111; -webkit-font-smoothing: antialiased; }
+
+  /* The picker above the preview (not part of the app). */
+  .picker { position: sticky; top: 0; z-index: 10; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+            padding: 12px 20px; background: #fff; border-bottom: 1px solid #ddd; }
+  .picker strong { margin-right: 8px; font-size: 14px; }
+  .picker button { font: inherit; font-size: 13px; border: 1px solid #ccc; background: #fff; border-radius: 999px;
+                   padding: 6px 12px; cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+  .picker button[aria-pressed="true"] { background: #111; color: #fff; border-color: #111; }
+  .dots { display: inline-flex; gap: 2px; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.15); }
+  .note { width: 100%; font-size: 12px; color: #555; margin: 2px 0 0; }
+
+  /* The app mock. */
+  .app { background: var(--canvas); color: var(--ink); min-height: 100vh; transition: background .2s, color .2s; }
+  header { position: sticky; top: 58px; border-bottom: 1px solid var(--hairline); background: var(--nav-bg); backdrop-filter: blur(12px); }
+  nav { max-width: 1200px; margin: 0 auto; padding: 10px 32px; display: flex; align-items: center; gap: 24px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+  .links { display: flex; gap: 4px; }
+  .links span { font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 999px; color: var(--ink-subtle); }
+  .links span.on { background: var(--surface-3); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hairline-strong); }
+  .right { margin-left: auto; display: flex; gap: 8px; }
+  .btn { height: 36px; padding: 0 14px; border-radius: 6px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px;
+         border: 1px solid transparent; font-weight: 500; }
+  .btn.sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn.primary { background: var(--accent); color: var(--on-accent); }
+  .btn.secondary { background: var(--surface-2); color: var(--ink-muted); border-color: var(--hairline-strong); }
+  .btn.ghost { color: var(--ink-subtle); }
+
+  .tape { overflow: hidden; border-bottom: 1px solid var(--hairline); background: var(--surface-1);
+          padding: 10px 0; mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+  .tape div { display: flex; gap: 40px; width: max-content; padding-left: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tape span { display: inline-flex; gap: 8px; white-space: nowrap; }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 64px 32px; }
+  .top { display: flex; gap: 40px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
+  .eyebrow { display: inline-block; font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--eyebrow-ink);
+             background: var(--eyebrow-bg); border-radius: 4px; padding: 0 4px; margin-left: -4px; }
+  h1 { font-size: 56px; line-height: 1.05; letter-spacing: -0.035em; font-weight: 600; margin: 16px 0 0; max-width: 16ch; }
+  .lead { font-size: 18px; line-height: 1.6; color: var(--ink-subtle); max-width: 52ch; margin: 20px 0 0; }
+  .ctas { display: flex; gap: 12px; margin-top: 32px; }
+  .stats { display: flex; gap: 32px; border-left: 1px solid var(--hairline); padding-left: 24px; }
+  .stats b { display: block; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stats small { font-size: 12px; color: var(--ink-subtle); }
+
+  .card { margin-top: 56px; background: var(--surface-2); border: 1px solid var(--hairline-strong); border-radius: 16px;
+          padding: 24px; box-shadow: var(--card-shadow); }
+  .card h2 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: -0.02em; }
+  .card > p { font-size: 14px; color: var(--ink-subtle); margin: 4px 0 0; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 24px; }
+  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-subtle); font-weight: 500; margin: 0 0 8px; }
+  .row { display: grid; grid-template-columns: minmax(0,1fr) 5rem 6rem; gap: 16px; align-items: center; padding: 10px 0;
+         border-top: 1px solid var(--hairline); }
+  .row:first-of-type { border-top: 0; }
+  .row b { display: block; font-size: 14px; }
+  .row small { font-size: 12px; color: var(--ink-subtle); }
+  .row .num { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .row .num small { display: block; font-size: 12px; }
+  .gain { color: var(--gain) !important; } .loss { color: var(--loss) !important; }
+  svg.spark { width: 100%; height: 32px; }
+
+  @media (max-width: 800px) {
+    nav { padding: 10px 16px; gap: 12px; flex-wrap: wrap; } .links { order: 3; width: 100%; overflow-x: auto; }
+    main { padding: 40px 16px; } h1 { font-size: 38px; } .cols { grid-template-columns: 1fr; }
+    .stats { border-left: 0; padding-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="picker" role="group" aria-label="Palette">
+  <strong>StockScope palettes</strong>
+  <div id="buttons" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+  <p class="note" id="note"></p>
+</div>
+
+<div class="app" id="app" data-theme="dark">
+  <header><nav>
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <rect width="24" height="24" rx="6" fill="var(--logo-bg)" />
+        <path d="M5.5 16.5 10 12l3 3 5.5-6.5" fill="none" stroke="var(--logo-line)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+        <circle cx="18.5" cy="8.5" r="1.5" fill="var(--logo-line)" />
+      </svg>
+      StockScope
+    </div>
+    <div class="links"><span class="on">Home</span><span>Top Stocks</span><span>Analysis</span><span>About</span></div>
+    <div class="right"><span class="btn sm ghost">Demo</span><span class="btn sm primary">Log In</span></div>
+  </nav></header>
+
+  <div class="tape"><div id="tape"></div></div>
+
+  <main>
+    <div class="top">
+      <div>
+        <span class="eyebrow">S&amp;P 500 · 2015–2025 · Simulated trading</span>
+        <h1>Replay the market, one real day at a time.</h1>
+        <p class="lead">Start with $100,000 on any date from 2015 to 2025 and trade against real S&amp;P 500 closes.</p>
+        <div class="ctas">
+          <span class="btn primary">Start trading
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </span>
+          <span class="btn secondary">Take the tour</span>
+        </div>
+      </div>
+      <div class="stats">
+        <div><b>12,408</b><small>Trades executed</small></div>
+        <div><b>3,926</b><small>Days simulated</small></div>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>Market Movers</h2>
+      <p>Over the most recent 20 trading days in the dataset. Log in to center it on your own date.</p>
+      <div class="cols">
+        <div><h3>Top Gainers</h3><div id="gainers"></div></div>
+        <div><h3>Top Losers</h3><div id="losers"></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  // Real rows from frontend/src/data/guestSnapshot.json. The stats numbers are placeholders.
+  const gainers = [
+    ['ECHO', 'EchoStar', 109.2, 63.16, [66.93, 69.1, 68.63, 71, 73.29, 74.06, 74.5, 88.26, 103.98, 107.37, 103.64, 102.59, 108.88, 106.95, 108.55]],
+    ['LITE', 'Lumentum', 371.18, 53.34, [242.07, 268.92, 255.59, 291.27, 325.16, 302.81, 327.85, 342.56, 366, 324.35, 316.15, 337.13, 389.88, 395.92, 372.61]],
+    ['COHR', 'Coherent Corp.', 186.81, 34.33, [139.07, 142.94, 139.51, 148.85, 164.26, 164.89, 177.35, 185.86, 197.45, 178.34, 175.2, 175.71, 190.98, 191.37, 189.02]],
+    ['CVNA', 'Carvana', 85.91, 32.94, [64.62, 65.95, 61.98, 70.25, 74.9, 76.44, 79.77, 89.6, 93.53, 91.14, 91.04, 93.15, 86.72, 88.31, 86.71]],
+  ]
+  const losers = [
+    ['DDOG', 'Datadog', 137.48, -23.73, [180.26, 176.31, 157.55, 158.99, 160.01, 156.48, 153, 154.28, 151.2, 146, 140.05, 138.29, 141.84, 138.04, 137.94]],
+    ['VEEV', 'Veeva Systems', 224.64, -18.91, [277.01, 273, 244.06, 239.95, 240.29, 240.14, 242.28, 239.05, 229.16, 223.26, 219.3, 218.1, 223.36, 223.15, 225.02]],
+    ['MPC', 'Marathon Petroleum', 163.82, -16.41, [195.97, 195.52, 190.62, 190, 193.73, 192.7, 190.15, 189.66, 191.3, 185.77, 176.79, 168.11, 164.77, 165.73, 163.6]],
+    ['NFLX', 'Netflix', 93.78, -14.97, [110.29, 110, 104.31, 104.4, 107.58, 109.35, 103.22, 96.79, 92.71, 95.19, 94.57, 94, 93.23, 93.64, 94.15]],
+  ]
+  const tape = [['META', 665.95, 1.1], ['DIS', 114.79, 0.53], ['AMZN', 232.53, 0.2], ['GOOGL', 313.85, 0.09], ['MSFT', 487.48, 0.08],
+    ['JPM', 323.42, -0.1], ['AMD', 215.34, -0.13], ['AAPL', 273.08, -0.25], ['V', 353.62, -0.28], ['NVDA', 187.54, -0.36],
+    ['NFLX', 93.78, -0.39], ['TSLA', 454.43, -1.13]]
+
+  const tone = (d) => (d >= 0 ? 'gain' : 'loss')
+  const arrow = (d) => (d >= 0 ? '▲' : '▼')
+  const spark = (values, d) => {
+    const min = Math.min(...values), max = Math.max(...values)
+    const pts = values.map((v, i) => `${(i / (values.length - 1)) * 100},${100 - ((v - min) / (max - min || 1)) * 100}`).join(' ')
+    return `<svg class="spark ${tone(d)}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`
+  }
+  const rows = (list) => list.map(([t, n, p, d, s]) => `<div class="row">
+      <div><b>${t}</b><small>${n}</small></div>${spark(s, d)}
+      <div class="num">$${p.toFixed(2)}<small class="${tone(d)}">${d >= 0 ? '+' : ''}${d.toFixed(2)}%</small></div></div>`).join('')
+  document.getElementById('gainers').innerHTML = rows(gainers)
+  document.getElementById('losers').innerHTML = rows(losers)
+  const item = ([t, p, d]) => `<span><span style="font-weight:500;color:var(--ink-muted)">${t}</span>
+      <span style="color:var(--ink-subtle)">${p.toFixed(2)}</span><span class="${tone(d)}">${arrow(d)} ${Math.abs(d).toFixed(2)}%</span></span>`
+  document.getElementById('tape').innerHTML = [...tape, ...tape].map(item).join('')
+
+  const themes = [
+    { id: 'dark', label: 'Current: dark (Linear)', dots: ['#08090a', '#5e6ad2', '#4cc38a'],
+      note: 'What is on feat/ui-glow-up now. Near-black terminal look, indigo accent.' },
+    { id: 'coinbase', label: 'Clean blue (Coinbase)', dots: ['#ffffff', '#0052ff', '#098551'],
+      note: 'White canvas, one confident blue. Reads as a trustworthy finance product; safest for most people.' },
+    { id: 'stripe', label: 'Indigo on cloud (Stripe)', dots: ['#f6f9fc', '#533afd', '#13795b'],
+      note: 'Cool blue-grey canvas, white cards, navy text, indigo accent. Closest light cousin of the current dark look.' },
+    { id: 'ramp', label: 'Warm stone (Ramp)', dots: ['#f4f2f0', '#1a1919', '#e4f222'],
+      note: 'Warm off-white, charcoal buttons, one lime highlight. Editorial and distinctive, less "bank".' },
+  ]
+  const app = document.getElementById('app')
+  const buttons = document.getElementById('buttons')
+  const note = document.getElementById('note')
+  const select = (id) => {
+    app.dataset.theme = id
+    for (const b of buttons.children) b.setAttribute('aria-pressed', String(b.dataset.id === id))
+    note.textContent = themes.find((t) => t.id === id).note
+  }
+  for (const t of themes) {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.dataset.id = t.id
+    b.innerHTML = `<span class="dots">${t.dots.map((c) => `<i style="background:${c}"></i>`).join('')}</span>${t.label}`
+    b.onclick = () => select(t.id)
+    buttons.append(b)
+  }
+  // Keys 1-4 pick a palette; left and right arrows step through them.
+  document.addEventListener('keydown', (e) => {
+    const i = themes.findIndex((t) => t.id === app.dataset.theme)
+    if (e.key >= '1' && e.key <= String(themes.length)) select(themes[Number(e.key) - 1].id)
+    if (e.key === 'ArrowRight') select(themes[(i + 1) % themes.length].id)
+    if (e.key === 'ArrowLeft') select(themes[(i - 1 + themes.length) % themes.length].id)
+  })
+  themes.forEach((t, i) => buttons.children[i].prepend(`${i + 1} `))
+  select(new URLSearchParams(location.search).get('theme') || 'coinbase')
+</script>
+</body>
+</html>

@@ -6,29 +6,29 @@ export default function DeltaValue({ value, variant = 'plain', caption, classNam
 
   if (variant === 'badge') {
     if (isMissing) {
-      return <span className="text-sm text-slate-500">Not enough history yet for this range</span>
+      return <span className="text-sm text-ink-subtle">Not enough history yet for this range</span>
     }
 
-    const tint = value >= 0 ? 'bg-crypto-green/15' : 'bg-crypto-red/15'
+    const tint = value >= 0 ? 'bg-gain/12' : 'bg-loss/12'
 
     return (
       <span
-        className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-semibold ${tint} ${tone} ${className}`}
+        className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[13px] font-medium tabular-nums ${tint} ${tone} ${className}`}
       >
         {deltaArrow(value)} {formatDeltaMagnitude(value)}
-        {caption && <span className="ml-1 font-normal opacity-80">{caption}</span>}
+        {caption && <span className="ml-1 font-normal text-ink-subtle">{caption}</span>}
       </span>
     )
   }
 
   if (variant === 'arrow') {
     return (
-      <span className={`${tone} ${className}`}>
+      <span className={`tabular-nums ${tone} ${className}`}>
         {!isMissing && `${deltaArrow(value)} `}
         {formatDeltaMagnitude(value)}
       </span>
     )
   }
 
-  return <span className={`${tone} ${className}`}>{formatDelta(value)}</span>
+  return <span className={`tabular-nums ${tone} ${className}`}>{formatDelta(value)}</span>
 }
