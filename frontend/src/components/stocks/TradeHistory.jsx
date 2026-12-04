@@ -1,4 +1,4 @@
-import { deltaToneClass, formatDate, formatPrice, toneClass } from '../../utils/formatters'
+import { deltaToneClass, formatDate, formatPrice } from '../../utils/formatters'
 import { NO_VALUE_PLACEHOLDER } from '../../utils/constants'
 import { Table, TableBody, TableEmptyRow, TableHead, Td, Th, Tr } from '../ui/Table'
 
@@ -9,7 +9,7 @@ const COLUMN_COUNT = RIGHT_ALIGNED_COLUMNS.length + 3
 export default function TradeHistory({ transactions }) {
   return (
     <section className="mt-12">
-      <h3 className="text-xl font-bold text-slate-50">Recent Trades</h3>
+      <h3 className="text-base font-semibold text-ink">Recent Trades</h3>
       <Table className="mt-4">
         <TableHead>
           <Th>Date</Th>
@@ -24,25 +24,31 @@ export default function TradeHistory({ transactions }) {
         <TableBody>
           {transactions.map((trade) => (
             <Tr key={trade.id}>
-              <Td mono className="text-slate-400">
+              <Td numeric className="whitespace-nowrap text-ink-subtle">
                 {trade.simDate ? formatDate(trade.simDate) : NO_VALUE_PLACEHOLDER}
               </Td>
-              <Td mono className={toneClass(trade.side === 'BUY')}>
-                {trade.side}
+              <Td>
+                <span
+                  className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-semibold tracking-wider ${
+                    trade.side === 'BUY' ? 'bg-accent/15 text-accent-text' : 'bg-surface-3 text-ink-muted'
+                  }`}
+                >
+                  {trade.side}
+                </span>
               </Td>
-              <Td mono className="font-semibold text-slate-50">
+              <Td className="font-semibold text-ink">
                 {trade.ticker}
               </Td>
-              <Td align="right" mono className="text-slate-50">
+              <Td align="right" className="text-ink">
                 {trade.quantity}
               </Td>
-              <Td align="right" mono className="text-slate-50">
+              <Td align="right" className="text-ink">
                 {formatPrice(trade.price)}
               </Td>
-              <Td align="right" mono className="text-slate-50">
+              <Td align="right" className="text-ink">
                 {formatPrice(trade.total)}
               </Td>
-              <Td align="right" mono className={deltaToneClass(trade.realizedPnl)}>
+              <Td align="right" className={deltaToneClass(trade.realizedPnl)}>
                 {formatPrice(trade.realizedPnl)}
               </Td>
             </Tr>

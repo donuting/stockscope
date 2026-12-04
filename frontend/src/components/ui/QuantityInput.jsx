@@ -9,8 +9,9 @@ export default function QuantityInput({ ticker, value, onValueChange }) {
       value={value}
       onChange={(event) => onValueChange(event.target.value)}
       aria-label={`Quantity of ${ticker} shares`}
+      size="sm"
       fullWidth={false}
-      className="w-16 px-2 py-1 text-right font-mono text-sm"
+      className="w-16 text-right tabular-nums"
     />
   )
 }

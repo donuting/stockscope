@@ -6,12 +6,17 @@ const PADDING_CLASSES = {
 }
 
 const RADIUS_CLASSES = {
-  md: 'rounded-md',
-  lg: 'rounded-lg',
-  xl: 'rounded-xl',
+  md: 'rounded-lg',
+  lg: 'rounded-xl',
+  xl: 'rounded-2xl',
 }
 
-// The same-colored border keeps edges crisp against the page's gradient background.
+// Depth comes from the surface step and a hairline edge; the inset top line catches the light.
+const SURFACE_CLASSES = {
+  flat: 'border-hairline bg-surface-1',
+  elevated: 'border-hairline-strong bg-surface-2 shadow-card',
+}
+
 export default function Card({
   padding = 'sm',
   radius = 'lg',
@@ -19,11 +24,9 @@ export default function Card({
   className = '',
   children,
 }) {
-  const shadow = elevated ? 'shadow-[0_20px_40px_rgba(15,23,42,0.35)]' : ''
-
   return (
     <div
-      className={`border border-bg-card bg-bg-card ${RADIUS_CLASSES[radius]} ${PADDING_CLASSES[padding]} ${shadow} ${className}`}
+      className={`border ${SURFACE_CLASSES[elevated ? 'elevated' : 'flat']} ${RADIUS_CLASSES[radius]} ${PADDING_CLASSES[padding]} ${className}`}
     >
       {children}
     </div>

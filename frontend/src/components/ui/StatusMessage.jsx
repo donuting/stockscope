@@ -1,7 +1,7 @@
 const TONE_CLASSES = {
-  loading: 'text-slate-400',
-  error: 'text-crypto-red',
-  info: 'text-slate-300',
+  loading: 'text-ink-subtle',
+  error: 'text-danger',
+  info: 'text-ink-muted',
 }
 
 export default function StatusMessage({ tone = 'info', className = '', children }) {

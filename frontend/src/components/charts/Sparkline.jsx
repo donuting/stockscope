@@ -2,7 +2,7 @@ import { createProjection, hasEnoughPoints, toPolylinePoints } from '../../utils
 import { deltaToneClass } from '../../utils/formatters'
 
 export default function Sparkline({ values, delta }) {
-  if (!hasEnoughPoints(values)) return <div className="h-10 w-24" />
+  if (!hasEnoughPoints(values)) return <div className="h-8 w-full" />
 
   const projection = createProjection(values)
 
@@ -10,14 +10,14 @@ export default function Sparkline({ values, delta }) {
     <svg
       viewBox="0 0 100 100"
       preserveAspectRatio="none"
-      className={`h-10 w-24 ${deltaToneClass(delta)}`}
+      className={`h-8 w-full ${deltaToneClass(delta)}`}
       aria-hidden="true"
     >
       <polyline
         points={toPolylinePoints(values, projection)}
         fill="none"
         stroke="currentColor"
-        strokeWidth="3"
+        strokeWidth="1.5"
         // Keeps an even line weight despite the viewBox stretching.
         vectorEffect="non-scaling-stroke"
       />

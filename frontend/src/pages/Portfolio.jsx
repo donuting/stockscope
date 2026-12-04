@@ -24,11 +24,9 @@ const TABLE_COLUMN_COUNT = TABLE_COLUMNS.length + 1
 
 function TotalsTile({ label, value, highlight = false }) {
   return (
-    <Card>
-      <p className="text-sm text-slate-400">{label}</p>
-      <p className={`mt-1 font-mono text-xl ${highlight ? 'text-crypto-green' : 'text-slate-50'}`}>
-        {formatPrice(value)}
-      </p>
+    <Card padding="md" elevated={highlight}>
+      <p className="text-xs text-ink-subtle">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-ink">{formatPrice(value)}</p>
     </Card>
   )
 }
@@ -62,13 +60,13 @@ function ResetSimulationPanel({ onReset }) {
   }
 
   return (
-    <Card className="mt-4">
+    <Card padding="md" className="mt-10">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <label htmlFor="newStartDate" className="block text-sm font-medium text-slate-300">
+          <label htmlFor="newStartDate" className="block text-sm font-medium text-ink-muted">
             Restart simulation on a different date.
           </label>
-          <p className="mt-0.5 text-xs text-slate-400">
+          <p className="mt-1 text-xs text-ink-subtle">
             This wipes your current holdings and resets your cash balance to{' '}
             {formatWholePrice(STARTING_CASH)} at the new start date.
           </p>
@@ -100,19 +98,19 @@ function HoldingRow({ holding, quantity, onQuantityChange, pending, onBuy, onSel
 
   return (
     <Tr>
-      <Td mono className="font-semibold text-slate-50">
+      <Td className="font-semibold text-ink">
         {ticker}
       </Td>
-      <Td align="right" mono className="text-slate-50">
+      <Td align="right" className="text-ink">
         {holding.quantity}
       </Td>
-      <Td align="right" mono className="text-slate-50">
+      <Td align="right" className="text-ink">
         {formatPrice(holding.averagePrice)}
       </Td>
-      <Td align="right" mono className="text-slate-50">
+      <Td align="right" className="text-ink">
         {formatPrice(holding.marketValue)}
       </Td>
-      <Td align="right" mono className={deltaToneClass(holding.unrealizedPnl)}>
+      <Td align="right" className={deltaToneClass(holding.unrealizedPnl)}>
         {formatPrice(holding.unrealizedPnl)}
       </Td>
       <Td>
@@ -182,14 +180,15 @@ export default function Portfolio({ navigate }) {
 
   return (
     <PageContainer>
-      <h2 className="text-2xl font-bold text-slate-50">
+      <h1 className="text-2xl font-semibold text-ink">
         {user?.username ? `${user.username}'s Portfolio` : 'Your Portfolio'}
-      </h2>
+      </h1>
       {user?.simDate && (
-        <p className="mt-1 font-mono text-sm text-slate-400">Simulated date: {formatDate(user.simDate)}</p>
+        <p className="mt-1 text-sm text-ink-subtle">
+          Simulated date: <span className="tabular-nums text-ink-muted">{formatDate(user.simDate)}</span>
+        </p>
       )}
-      <ResetSimulationPanel onReset={resetSimulation} />
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <TotalsTile label="Cash Balance" value={totals.cashBalance} />
         <TotalsTile label="Holdings Value" value={totals.holdingsValue} />
         <TotalsTile label="Net Worth" value={totals.netWorth} highlight />
@@ -197,7 +196,8 @@ export default function Portfolio({ navigate }) {
       <StatusMessage tone="error" className="mt-4">
         {actionError}
       </StatusMessage>
-      <Table className="mt-8">
+      <h2 className="mt-10 text-base font-semibold text-ink">Holdings</h2>
+      <Table className="mt-4">
         <TableHead>
           <Th>Ticker</Th>
           {TABLE_COLUMNS.map((column) => (
@@ -224,6 +224,7 @@ export default function Portfolio({ navigate }) {
         </TableBody>
       </Table>
       <TradeHistory transactions={data.transactions} />
+      <ResetSimulationPanel onReset={resetSimulation} />
     </PageContainer>
   )
 }

@@ -28,6 +28,7 @@ function AppShell() {
   const [currentPage, navigate] = useHashRoute()
   const [tourStep, setTourStep] = useState(null)
   const exitTour = useCallback(() => setTourStep(null), [])
+  const startTour = useCallback(() => setTourStep(0), [])
   const leavePage = useCallback((page) => {
     exitTour()
     navigate(page)
@@ -40,13 +41,13 @@ function AppShell() {
   const CurrentPage = PAGE_COMPONENTS[currentPage] ?? PAGE_COMPONENTS[DEFAULT_ROUTE_ID]
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <Navbar currentPage={currentPage} navigate={leavePage} onStartTour={() => setTourStep(0)} />
+    <div className="flex min-h-dvh flex-col">
+      <Navbar currentPage={currentPage} navigate={leavePage} onStartTour={startTour} />
       <WakingBanner />
       <div className="flex-1">
         {/* Keyed by page, so navigating away clears a crash. */}
         <ErrorBoundary key={currentPage}>
-          <CurrentPage navigate={leavePage} />
+          <CurrentPage navigate={leavePage} onStartTour={startTour} />
         </ErrorBoundary>
       </div>
       <Footer />

@@ -1,5 +1,6 @@
 const BASE_CLASSES =
-  'rounded-md border border-slate-700 bg-bg-dark px-3 py-2 text-slate-50 focus:border-crypto-green focus:outline-none'
+  'rounded-md border border-hairline-strong bg-surface-1 text-ink placeholder:text-ink-subtle transition-colors hover:border-ink-subtle/50 focus:border-accent focus-visible:outline-offset-0 focus-visible:outline-accent/50'
+const SIZE_CLASSES = { sm: 'h-8 px-2 text-[13px]', md: 'h-9 px-3 text-sm' }
 
 // Width is a prop because a `w-16` in className can't reliably beat a built-in `w-full`:
 // Tailwind resolves conflicts by stylesheet order. Without `label`, pass `aria-label`.
@@ -8,6 +9,7 @@ export default function TextInput({
   label,
   hint,
   type = 'text',
+  size = 'md',
   fullWidth = true,
   className = '',
   containerClassName = '',
@@ -17,7 +19,7 @@ export default function TextInput({
     <input
       id={id}
       type={type}
-      className={`${BASE_CLASSES} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`${BASE_CLASSES} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...inputProps}
     />
   )
@@ -27,12 +29,12 @@ export default function TextInput({
   }
 
   return (
-    <div className={containerClassName}>
-      <label htmlFor={id} className="block text-sm font-medium text-slate-300">
+    <div className={`flex flex-col gap-1.5 ${containerClassName}`}>
+      <label htmlFor={id} className="text-[13px] font-medium text-ink-muted">
         {label}
       </label>
-      <div className="mt-1">{field}</div>
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {field}
+      {hint && <p className="text-xs text-ink-subtle">{hint}</p>}
     </div>
   )
 }

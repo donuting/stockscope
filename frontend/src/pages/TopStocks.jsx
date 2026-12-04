@@ -17,6 +17,7 @@ import WatchlistStrip from '../components/stocks/WatchlistStrip'
 import Button from '../components/ui/Button'
 import DeltaValue from '../components/ui/DeltaValue'
 import QuantityInput from '../components/ui/QuantityInput'
+import StarIcon from '../components/ui/StarIcon'
 import StatusMessage, { AsyncStatus } from '../components/ui/StatusMessage'
 import TextInput from '../components/ui/TextInput'
 import { Table, TableBody, TableEmptyRow, TableHead, Td, Th, Tr } from '../components/ui/Table'
@@ -28,28 +29,28 @@ function StockRow({ stock, quantity, onQuantityChange, watchPending, onWatch, bu
 
   return (
     <Tr hoverable>
-      <Td>
-        <span className="font-mono font-semibold text-slate-50">{ticker}</span>
-        <span className="ml-3 text-slate-400">{name || 'Stored stock record'}</span>
+      <Td className="min-w-48">
+        <span className="font-semibold text-ink">{ticker}</span>
+        <span className="ml-3 text-ink-subtle">{name || 'Stored stock record'}</span>
       </Td>
-      <Td align="right" mono className="text-slate-50">
+      <Td align="right" className="text-ink">
         {formatPrice(price)}
       </Td>
-      <Td align="right" mono>
+      <Td align="right">
         <DeltaValue value={delta} />
       </Td>
       <Td>
         <div className="flex items-center justify-end gap-2">
           <Button
             variant="secondary"
-            size="sm"
+            size="icon"
             onClick={onWatch}
             disabled={watchPending}
             title="Add to watchlist"
             aria-label={`Add ${ticker} to watchlist`}
-            className="px-2 hover:border-crypto-green hover:text-crypto-green"
+            className="hover:text-accent-text"
           >
-            ★
+            <StarIcon />
           </Button>
           <QuantityInput ticker={ticker} value={quantity} onValueChange={onQuantityChange} />
           <Button variant="buy" size="sm" onClick={onBuy} loading={buying} loadingLabel="Buying…">
@@ -101,6 +102,14 @@ export default function TopStocks({ navigate }) {
 
   return (
     <PageContainer>
+      <h1 className="text-2xl font-semibold text-ink">Trending Stocks</h1>
+      <p className="mt-2 text-ink-subtle">The full S&amp;P 500 roster, priced from real historical closes.</p>
+      {simDate && (
+        <p className="mt-1 text-sm text-ink-subtle">
+          Prices below reflect your current simulated date —{' '}
+          <span className="tabular-nums text-ink-muted">{formatDate(simDate)}</span>'s close.
+        </p>
+      )}
       {isAuthenticated && (
         <WatchlistStrip
           watchlist={watchlist.watchlist}
@@ -112,20 +121,12 @@ export default function TopStocks({ navigate }) {
           onBuy={handleBuy}
         />
       )}
-      <h2 className="text-2xl font-bold text-slate-50">Trending Stocks</h2>
-      <p className="mt-2 text-slate-400">The full S&amp;P 500 roster, priced from real historical closes.</p>
-      {simDate && (
-        <p className="mt-1 text-sm text-slate-500">
-          Prices below reflect your current simulated date —{' '}
-          <span className="font-mono text-slate-400">{formatDate(simDate)}</span>'s close.
-        </p>
-      )}
       <TextInput
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder="Search by ticker or company name..."
         aria-label="Search stocks by ticker or company name"
-        containerClassName="mt-4 max-w-sm"
+        containerClassName="mt-6 max-w-sm"
       />
       <AsyncStatus
         loading={loading}

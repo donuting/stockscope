@@ -5,7 +5,7 @@ const MAX_WIDTH_CLASSES = {
 
 const SPACING_CLASSES = {
   default: 'py-8',
-  hero: 'py-16',
+  hero: 'pt-14 pb-10 sm:pt-20',
 }
 
 export default function PageContainer({ children, size = 'wide', spacing = 'default' }) {

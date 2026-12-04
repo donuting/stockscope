@@ -48,9 +48,9 @@ describe('formatters', () => {
   })
 
   it('colours gains, losses, and missing values', () => {
-    expect(deltaToneClass(1)).toBe('text-crypto-green')
-    expect(deltaToneClass(-1)).toBe('text-crypto-red')
-    expect(deltaToneClass(undefined)).toBe('text-slate-500')
+    expect(deltaToneClass(1)).toBe('text-gain')
+    expect(deltaToneClass(-1)).toBe('text-loss')
+    expect(deltaToneClass(undefined)).toBe('text-ink-subtle')
   })
 
   it('formats date-only values without a time-zone shift', () => {

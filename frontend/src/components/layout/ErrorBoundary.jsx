@@ -23,8 +23,8 @@ export default class ErrorBoundary extends Component {
     return (
       <PageContainer size="narrow">
         <div role="alert" className="mx-auto mt-12 max-w-md text-center">
-          <h2 className="text-xl font-bold text-slate-50">Something went wrong on this page.</h2>
-          <p className="mt-2 text-sm text-slate-400">
+          <h2 className="text-xl font-semibold text-ink">Something went wrong on this page.</h2>
+          <p className="mt-2 text-sm text-ink-subtle">
             The rest of the app still works. You can try this page again, or pick another one
             from the menu.
           </p>

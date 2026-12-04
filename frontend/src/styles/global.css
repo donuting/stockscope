@@ -1,39 +1,148 @@
+@import '@fontsource-variable/geist';
 @import "tailwindcss";
 
-@theme {
-  /* Page and panel surfaces */
-  --color-bg-dark: #0f172a;
-  --color-bg-card: #1e293b;
+/* The design system. Every color in the app comes from here.
+   Light ("warm stone", design/ramp.design.md) is the default. Dark (design/linear.design.md)
+   overrides the same tokens under html[data-theme='dark'], set by hooks/useTheme.js and
+   public/theme-init.js. Components only ever name tokens, so both themes stay in step.
+   `static` emits every token, including ones only read through var() (the logo, inline SVG). */
+@theme static {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
 
-  /* Gain and loss. */
-  --color-crypto-green: #10b981;
-  --color-crypto-red: #ef4444;
+  /* Surfaces: page, recessed strips, raised cards, chips. */
+  --color-canvas: #f4f2f0;
+  --color-surface-1: #ebe8e5;
+  --color-surface-2: #ffffff;
+  --color-surface-3: #ebe8e5;
+  --color-hairline: #dfdddb;
+  --color-hairline-strong: #d2cecb;
+
+  /* Text, strongest first. ink-subtle is the faintest that still passes AA on every surface. */
+  --color-ink: #0c0a08;
+  --color-ink-muted: #3a3836;
+  --color-ink-subtle: #63625f;
+
+  /* The single accent: primary actions, focus, the active page. on-accent is text on an accent
+     fill; accent-text is accent-colored text on the page. */
+  --color-accent: #1a1919;
+  --color-accent-hover: #000000;
+  --color-accent-text: #1a1919;
+  --color-on-accent: #ffffff;
+
+  /* The one bright highlight (eyebrow labels, the logo line, selected text). */
+  --color-highlight: #e4f222;
+  --color-on-highlight: #0c0a08;
+  --color-logo-line: #e4f222;
+
+  /* Price direction only. Never for buttons or brand. */
+  --color-gain: #2e7d32;
+  --color-loss: #c0392b;
+
+  /* Errors and destructive actions, kept apart from price direction. */
+  --color-danger: #b42318;
+
+  --shadow-card: 0 1px 2px rgb(12 10 8 / 0.04);
+  --shadow-popover: 0 12px 32px -8px rgb(12 10 8 / 0.18);
+  --shadow-tour: 0 24px 48px -12px rgb(12 10 8 / 0.25);
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
-}
+@layer base {
+  html {
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
 
-* {
-  box-sizing: border-box;
-}
+  html[data-theme='dark'] {
+    color-scheme: dark;
 
-a {
-  color: inherit;
-  text-decoration: none;
-}
+    --color-canvas: #08090a;
+    --color-surface-1: #0f1011;
+    --color-surface-2: #16171a;
+    --color-surface-3: #1e1f23;
+    --color-hairline: #23252a;
+    --color-hairline-strong: #34343a;
 
-body {
-  margin: 0;
-  background:
-    radial-gradient(circle at top, rgba(16, 185, 129, 0.12), transparent 28%),
-    linear-gradient(180deg, #0f172a 0%, #020617 100%);
-  color: #f8fafc;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+    --color-ink: #f7f8f8;
+    --color-ink-muted: #d0d6e0;
+    --color-ink-subtle: #8a8f98;
+
+    --color-accent: #5e6ad2;
+    --color-accent-hover: #4e5ac4;
+    --color-accent-text: #8c97ff;
+    --color-on-accent: #ffffff;
+
+    /* Dark has no lime: the highlight falls back to accent-colored text. */
+    --color-highlight: transparent;
+    --color-on-highlight: #8c97ff;
+    --color-logo-line: #ffffff;
+
+    --color-gain: #4cc38a;
+    --color-loss: #f2666b;
+    --color-danger: #eb6f6f;
+
+    --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    --shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+    --shadow-tour: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    letter-spacing: -0.02em;
+  }
+
+  /* One focus ring for everything keyboard-reachable. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-highlight) 70%, transparent);
+    color: var(--color-on-highlight);
+  }
+
+  html[data-theme='dark'] ::selection {
+    background-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    color: inherit;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 /* Drives components/ui/TickerTape.jsx, which renders two identical halves. */

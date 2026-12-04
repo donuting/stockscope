@@ -34,6 +34,6 @@ export const formatDeltaMagnitude = (delta) =>
 export const deltaArrow = (delta) => (delta >= 0 ? '▲' : '▼')
 
 // A text class rather than a hex, so SVG marks can inherit it through currentColor.
-export const toneClass = (isPositive) => (isPositive ? 'text-crypto-green' : 'text-crypto-red')
+export const toneClass = (isPositive) => (isPositive ? 'text-gain' : 'text-loss')
 
-export const deltaToneClass = (delta) => (delta == null ? 'text-slate-500' : toneClass(delta >= 0))
+export const deltaToneClass = (delta) => (delta == null ? 'text-ink-subtle' : toneClass(delta >= 0))

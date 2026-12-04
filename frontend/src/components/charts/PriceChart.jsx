@@ -16,7 +16,7 @@ const Y_AXIS_OFFSET = 'ml-16'
 export default function PriceChart({ points }) {
   if (!hasEnoughPoints(points)) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-slate-500">
+      <div className="flex h-64 items-center justify-center text-sm text-ink-subtle">
         Not enough data yet for this range.
       </div>
     )
@@ -38,15 +38,16 @@ export default function PriceChart({ points }) {
     <div className={toneClass(rising)}>
       <div className="flex h-56">
         <div
-          className={`flex ${Y_AXIS_WIDTH} shrink-0 flex-col justify-between pr-2 text-right text-xs text-slate-500`}
+          className={`flex ${Y_AXIS_WIDTH} shrink-0 flex-col justify-between pr-2 text-right text-xs tabular-nums text-ink-subtle`}
         >
           <span>{formatPrice(projection.max)}</span>
           <span>{formatPrice(projection.min)}</span>
         </div>
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full flex-1">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full flex-1 border-y border-hairline" aria-hidden="true">
+          <line x1="0" y1="50" x2="100" y2="50" stroke="var(--color-hairline)" strokeDasharray="2 3" vectorEffect="non-scaling-stroke" />
           <defs>
             <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity="0.25" />
+              <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
               <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
             </linearGradient>
           </defs>
@@ -55,7 +56,7 @@ export default function PriceChart({ points }) {
             points={linePoints}
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.75"
             vectorEffect="non-scaling-stroke"
           />
         </svg>
@@ -64,7 +65,7 @@ export default function PriceChart({ points }) {
         {labelIndexes.map((index) => (
           <span
             key={index}
-            className="absolute -translate-x-1/2 whitespace-nowrap text-xs text-slate-500"
+            className="absolute -translate-x-1/2 whitespace-nowrap text-xs text-ink-subtle"
             style={{ left: `${projection.xPct(index)}%` }}
           >
             {formatShortDate(points[index].date)}

@@ -61,24 +61,26 @@ export default function DemoTour({ stepIndex, onStep, onExit, navigate }) {
     <div
       role="dialog"
       aria-label="Site tour"
-      className="fixed inset-x-4 bottom-4 z-50 rounded-xl border border-crypto-green/40 bg-bg-card p-5 shadow-[0_20px_40px_rgba(2,6,23,0.6)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96"
+      className="fixed inset-x-4 bottom-4 z-50 rounded-xl border border-hairline-strong bg-surface-2 p-5 shadow-tour sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96"
     >
       <div className="flex items-center justify-between">
-        <p className="font-mono text-xs tracking-widest text-crypto-green">
-          TOUR {stepIndex + 1}/{steps.length}
+        <p className="text-xs font-medium tabular-nums tracking-wide text-accent-text">
+          Tour {stepIndex + 1}/{steps.length}
         </p>
-        <button type="button" onClick={onExit} aria-label="Exit tour" className="text-slate-400 hover:text-slate-50">
-          ✕
+        <button type="button" onClick={onExit} aria-label="Exit tour" className="flex h-7 w-7 items-center justify-center rounded-md text-ink-subtle transition-colors hover:bg-surface-3 hover:text-ink">
+          <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
+            <path d="m3 3 6 6M9 3 3 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
         </button>
       </div>
-      <h2 className="mt-2 text-lg font-bold text-slate-50">{step.title}</h2>
-      <p className="mt-1 text-sm text-slate-400">{step.body}</p>
+      <h2 className="mt-2 text-base font-semibold text-ink">{step.title}</h2>
+      <p className="mt-1 text-sm leading-relaxed text-ink-subtle">{step.body}</p>
       <div className="mt-4 flex items-center justify-between">
         <div className="flex gap-1.5" aria-hidden="true">
           {steps.map((item, index) => (
             <span
               key={item.page}
-              className={`h-1.5 w-5 rounded-full ${index <= stepIndex ? 'bg-crypto-green' : 'bg-slate-700'}`}
+              className={`h-1 w-5 rounded-full transition-colors ${index <= stepIndex ? 'bg-accent' : 'bg-surface-3'}`}
             />
           ))}
         </div>

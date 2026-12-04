@@ -10,6 +10,7 @@ import {
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
 } from '../utils/constants'
+import LogoMark from '../components/layout/LogoMark'
 import PageContainer from '../components/layout/PageContainer'
 import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
@@ -56,8 +57,12 @@ export default function Login({ navigate }) {
 
   return (
     <PageContainer size="narrow">
-      <Card radius="xl" padding="none" className="mx-auto mt-8 max-w-md p-8">
-        <h2 className="text-2xl font-bold text-slate-50">{title}</h2>
+      <Card radius="xl" padding="none" elevated className="mx-auto mt-6 max-w-sm p-6 sm:p-8">
+        <LogoMark className="h-8 w-8" />
+        <h1 className="mt-5 text-xl font-semibold text-ink">{title}</h1>
+        <p className="mt-1 text-sm text-ink-subtle">
+          {isRegistering ? 'Pick a start date and get simulated cash to trade with.' : 'Welcome back. Pick up where you left off.'}
+        </p>
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           <TextInput
             id="username"
@@ -115,7 +120,7 @@ export default function Login({ navigate }) {
             size="lg"
             loading={submitting}
             loadingLabel={waking ? 'Waking up the server…' : 'Please wait…'}
-            className="font-semibold"
+            className="mt-2"
           >
             {title}
           </Button>
@@ -123,7 +128,7 @@ export default function Login({ navigate }) {
         <button
           type="button"
           onClick={toggleMode}
-          className="mt-4 text-sm text-slate-400 transition-colors hover:text-crypto-green"
+          className="mt-5 w-full rounded-md text-center text-sm text-ink-subtle transition-colors hover:text-ink"
         >
           {isRegistering ? 'Already have an account? Log in' : "Don't have an account? Register"}
         </button>
