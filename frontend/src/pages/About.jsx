@@ -9,7 +9,7 @@ const CREATOR_NAME = 'Brady Li'
 const PORTFOLIO_URL = 'https://portfolio.bradyli128.workers.dev/#stockscope'
 const SOURCE_URL = 'https://bradyli-code.bradyli128.workers.dev/Ld7MDMPybOZ0w9Ih/'
 const GITHUB_URL = 'https://github.com/donuting'
-const LINKEDIN_URL = 'https://linkedin.com/in/brady-li-b7796a328/'
+const LINKEDIN_URL = 'https://www.linkedin.com/in/bradyli128/'
 
 const CREATOR_LINKS = [
   { label: 'Portfolio', url: PORTFOLIO_URL },
