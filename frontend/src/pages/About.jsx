@@ -6,11 +6,13 @@ import Eyebrow from '../components/ui/Eyebrow'
 import TickerTape from '../components/ui/TickerTape'
 
 const CREATOR_NAME = 'Brady Li'
-const SOURCE_URL = 'https://gitfront.io/r/bakedpotats/bia3BNoaSMVC/stockscope-showcase/'
+const PORTFOLIO_URL = 'https://portfolio.bradyli128.workers.dev/#stockscope'
+const SOURCE_URL = 'https://bradyli-code.bradyli128.workers.dev/Ld7MDMPybOZ0w9Ih/'
 const GITHUB_URL = 'https://github.com/donuting'
 const LINKEDIN_URL = 'https://linkedin.com/in/brady-li-b7796a328/'
 
 const CREATOR_LINKS = [
+  { label: 'Portfolio', url: PORTFOLIO_URL },
   { label: 'Source', url: SOURCE_URL },
   { label: 'LinkedIn', url: LINKEDIN_URL },
   { label: 'GitHub', url: GITHUB_URL },
