@@ -4,6 +4,8 @@ A full-stack stock market simulator built around one idea: replaying actual mark
 
 Built with React, Vite, and Tailwind CSS on the frontend, and Node.js/Express with Prisma ORM over Postgres on the backend.
 
+**Live site:** [stockscopesim.netlify.app](https://stockscopesim.netlify.app). Browsing works straight away; the first login or trade after a quiet spell can take a minute or two while the API wakes up (see [Cold starts](#cold-starts)).
+
 ## How it works
 
 ### The simulated clock

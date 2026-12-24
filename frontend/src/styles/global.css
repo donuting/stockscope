@@ -2,7 +2,7 @@
 @import "tailwindcss";
 
 /* The design system. Every color in the app comes from here.
-   Light ("warm stone", design/ramp.design.md) is the default. Dark (design/linear.design.md)
+   Light (warm stone surfaces, charcoal actions, a lime highlight) is the default. Dark (near-black, lavender accent)
    overrides the same tokens under html[data-theme='dark'], set by hooks/useTheme.js and
    public/theme-init.js. Components only ever name tokens, so both themes stay in step.
    `static` emits every token, including ones only read through var() (the logo, inline SVG). */
